@@ -1,0 +1,1865 @@
+[
+  {
+    "id": 1,
+    "level": "matched",
+    "track": "decorator",
+    "name": "collapse_neighbors",
+    "title": "Collapse adjacent duplicates",
+    "focus": "Iterable → list · equality",
+    "rules": [
+      "Write a decorator for a function returning an iterable. Return a list after replacing each consecutive run of equal items with its first item.",
+      "Use Python equality. Equal items in different runs must remain. Items need not be hashable. Forward all arguments unchanged."
+    ],
+    "hint": "只和上一个保留下来的元素比较，历史上出现过的元素还可能再次保留。",
+    "explanation": "用列表同时保存答案和上一组的代表。先检查列表是否为空，再和 result[-1] 比较。空迭代器、不可哈希元素和隔开后重复出现的值正好能区分这种做法与集合去重。",
+    "solution": "def collapse_neighbors(f):\n    def wrapper(*args, **kwargs):\n        result = []\n        for item in f(*args, **kwargs):\n            if not result or item != result[-1]:\n                result.append(item)\n        return result\n    return wrapper\n",
+    "starter": "def collapse_neighbors(f):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Separated runs",
+        "setup": "",
+        "expression": "collapse_neighbors(lambda: [1, 1, 2, 1, 1])()",
+        "expected": "[1, 2, 1]",
+        "stdout": ""
+      },
+      {
+        "name": "Unhashable values",
+        "setup": "",
+        "expression": "collapse_neighbors(lambda: [[1], [1], [], [1]])()",
+        "expected": "[[1], [], [1]]",
+        "stdout": ""
+      },
+      {
+        "name": "Empty iterator",
+        "setup": "",
+        "expression": "collapse_neighbors(lambda: iter(()))()",
+        "expected": "[]",
+        "stdout": ""
+      },
+      {
+        "name": "Keyword forwarding",
+        "setup": "",
+        "expression": "collapse_neighbors(lambda *, text: iter(text))(text='aaabbaa')",
+        "expected": "['a', 'b', 'a']",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "level": "matched",
+    "track": "data",
+    "name": "group_positions",
+    "title": "Build an index of positions",
+    "focus": "dict · enumerate",
+    "rules": [
+      "Return a dictionary mapping each distinct item in the input iterable to a list of its zero-based positions.",
+      "Preserve the order in which keys first appear. All items are hashable and the input may be a one-shot iterator."
+    ],
+    "hint": "enumerate 会同时给你下标和值。在字典中为每个值单独建一个列表。",
+    "explanation": "用 setdefault(item, []) 找到或建立桶。Python 字典按插入顺序遍历，所以不需要再排序。相同元素的下标按遍历顺序进入同一桶。",
+    "solution": "def group_positions(items):\n    result = {}\n    for index, item in enumerate(items):\n        result.setdefault(item, []).append(index)\n    return result\n",
+    "starter": "def group_positions(items):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Repeated keys",
+        "setup": "",
+        "expression": "group_positions('baba')",
+        "expected": "{'b': [0, 2], 'a': [1, 3]}",
+        "stdout": ""
+      },
+      {
+        "name": "Insertion order",
+        "setup": "",
+        "expression": "list(group_positions(iter([3, 1, 3, 2])))",
+        "expected": "[3, 1, 2]",
+        "stdout": ""
+      },
+      {
+        "name": "Empty input",
+        "setup": "",
+        "expression": "group_positions([])",
+        "expected": "{}",
+        "stdout": ""
+      },
+      {
+        "name": "Tuple keys",
+        "setup": "",
+        "expression": "group_positions([(1, 2), (2, 1), (1, 2)])",
+        "expected": "{(1, 2): [0, 2], (2, 1): [1]}",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "level": "matched",
+    "track": "combined",
+    "name": "running_range",
+    "title": "Running minimum and maximum",
+    "focus": "Per-stream state · laziness",
+    "rules": [
+      "Decorate a function producing an iterable of integers. The decorated function must return a generator yielding (minimum, maximum) for each prefix ending at a new item.",
+      "Pull exactly one source item per yielded pair. Calling the decorated function must not call the source function yet. Forward positional and keyword arguments."
+    ],
+    "hint": "每次只更新当前最小值和最大值。把状态放在一次生成器调用内部。",
+    "explanation": "wrapper 自身含 yield，因此调用时生成一个尚未执行的帧。第一次 next 才调用 f。每轮只读一个元素，直接产出两个边界。负数用 None 标记尚未初始化，避免把 0 算进范围。",
+    "solution": "def running_range(f):\n    def wrapper(*args, **kwargs):\n        low = high = None\n        for item in f(*args, **kwargs):\n            low = item if low is None else min(low, item)\n            high = item if high is None else max(high, item)\n            yield low, high\n    return wrapper\n",
+    "starter": "def running_range(f):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Changing bounds",
+        "setup": "",
+        "expression": "list(running_range(lambda: [4, 1, 7, 3])())",
+        "expected": "[(4, 4), (1, 4), (1, 7), (1, 7)]",
+        "stdout": ""
+      },
+      {
+        "name": "Empty input",
+        "setup": "",
+        "expression": "list(running_range(lambda: [])())",
+        "expected": "[]",
+        "stdout": ""
+      },
+      {
+        "name": "Independent generators",
+        "setup": "f = running_range(lambda *, nums: iter(nums))\na = f(nums=[-5, -2])\nb = f(nums=[9, 8])",
+        "expression": "(next(a), next(b), next(a))",
+        "expected": "((-5, -5), (9, 9), (-5, -2))",
+        "stdout": ""
+      },
+      {
+        "name": "Real generator, deferred source",
+        "setup": "from inspect import isgenerator\nlog = []\ndef numbers():\n    log.append('call')\n    def values():\n        for x in (8, 6):\n            log.append(x)\n            yield x\n    return values()\ng = running_range(numbers)()",
+        "expression": "(isgenerator(g), log[:], next(g), log)",
+        "expected": "(True, [], (8, 8), ['call', 8])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "level": "matched",
+    "track": "generator",
+    "name": "neighbor_pairs",
+    "title": "Adjacent pairs from one pass",
+    "focus": "Generator · one-shot iterable",
+    "rules": [
+      "Write a generator yielding (previous, current) for each adjacent pair.",
+      "Pull no source items until the first advance. Never restart or materialize the input. An empty input or a single item yields nothing."
+    ],
+    "hint": "记住上一项。需要区分“还没有上一项”和“上一项恰好是 None”。",
+    "explanation": "用独立的 object() 当哨兵，并用 is 识别。首项只保存，从第二项开始产出。zip(items, items) 在迭代器上会交替拿走元素，无法形成有重叠的相邻对。",
+    "solution": "def neighbor_pairs(items):\n    missing = object()\n    previous = missing\n    for current in items:\n        if previous is not missing:\n            yield previous, current\n        previous = current\n",
+    "starter": "def neighbor_pairs(items):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Overlapping pairs",
+        "setup": "",
+        "expression": "list(neighbor_pairs(iter('abc')))",
+        "expected": "[('a', 'b'), ('b', 'c')]",
+        "stdout": ""
+      },
+      {
+        "name": "None is data",
+        "setup": "",
+        "expression": "list(neighbor_pairs([None, 5, None]))",
+        "expected": "[(None, 5), (5, None)]",
+        "stdout": ""
+      },
+      {
+        "name": "Short inputs",
+        "setup": "",
+        "expression": "(list(neighbor_pairs([])), list(neighbor_pairs([5])))",
+        "expected": "([], [])",
+        "stdout": ""
+      },
+      {
+        "name": "Laziness and type",
+        "setup": "from inspect import isgenerator\nlog = []\ndef source():\n    for i in range(5):\n        log.append(i)\n        yield i\ng = neighbor_pairs(source())",
+        "expression": "(isgenerator(g), log[:], next(g), log)",
+        "expected": "(True, [], (0, 1), [0, 1])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "level": "matched",
+    "track": "data",
+    "name": "leaf_paths",
+    "title": "Find matching leaf paths",
+    "focus": "Nested dict · DFS · tuple paths",
+    "rules": [
+      "A dictionary represents a tree. A dictionary value is a branch, and any other value is a leaf. Return the set of key tuples leading to leaves equal to target.",
+      "Keys are hashable and may have multiple characters or be integers. An empty dictionary has no leaves."
+    ],
+    "hint": "进入每个分支时接上 (key,)。把所有兄弟分支都跑完再返回。",
+    "explanation": "用 path + (key,) 得到新元组，旧路径因不可变而可直接传给其他兄弟。子节点是字典就继续 DFS，否则判断叶值。tuple(key) 会拆开字符串，整数键还会触发 TypeError。",
+    "solution": "def leaf_paths(tree, target):\n    result = set()\n    def dfs(branch, path):\n        for key, value in branch.items():\n            child_path = path + (key,)\n            if isinstance(value, dict):\n                dfs(value, child_path)\n            elif value == target:\n                result.add(child_path)\n    dfs(tree, ())\n    return result\n",
+    "starter": "def leaf_paths(tree, target):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Matching siblings",
+        "setup": "",
+        "expression": "leaf_paths({'left': {'deep': 3, 'wide': 3}, 'right': 3}, 3)",
+        "expected": "{('right',), ('left', 'deep'), ('left', 'wide')}",
+        "stdout": ""
+      },
+      {
+        "name": "Integer and long string keys",
+        "setup": "",
+        "expression": "leaf_paths({7: {'long': 'x'}, 'tail': 'x'}, 'x')",
+        "expected": "{('tail',), (7, 'long')}",
+        "stdout": ""
+      },
+      {
+        "name": "Branches are not leaves",
+        "setup": "",
+        "expression": "leaf_paths({'empty': {}, 'branch': {'x': 1}}, {})",
+        "expected": "set()",
+        "stdout": ""
+      },
+      {
+        "name": "Unhashable target and empty tree",
+        "setup": "",
+        "expression": "(leaf_paths({'a': [1]}, [1]), leaf_paths({}, [1]))",
+        "expected": "({('a',)}, set())",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "level": "matched",
+    "track": "generator",
+    "name": "stride_items",
+    "title": "Sample an iterable by index",
+    "focus": "Generator · enumerate · defaults",
+    "rules": [
+      "Yield the items at zero-based positions start, start + step, start + 2 * step, and so on. Assume step >= 1 and start >= 0.",
+      "Use one pass with no prefetch beyond the item you are about to yield. The iterable may be infinite."
+    ],
+    "hint": "enumerate 的下标可以直接拿来做取模。先排除下标小于 start 的元素。",
+    "explanation": "用 (index - start) % step == 0 识别目标下标。不能先把输入转成 list，评测会用无限迭代器。每次 yield 前只读到当前被选中的元素。",
+    "solution": "def stride_items(items, step, start=0):\n    for index, item in enumerate(items):\n        if index >= start and (index - start) % step == 0:\n            yield item\n",
+    "starter": "def stride_items(items, step, start=0):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Default start",
+        "setup": "",
+        "expression": "list(stride_items('abcdef', 2))",
+        "expected": "['a', 'c', 'e']",
+        "stdout": ""
+      },
+      {
+        "name": "Keyword offset",
+        "setup": "",
+        "expression": "list(stride_items(range(9), 3, start=2))",
+        "expected": "[2, 5, 8]",
+        "stdout": ""
+      },
+      {
+        "name": "Start beyond end",
+        "setup": "",
+        "expression": "list(stride_items(iter([1, 2]), 1, 2))",
+        "expected": "[]",
+        "stdout": ""
+      },
+      {
+        "name": "Infinite input",
+        "setup": "from inspect import isgenerator\nfrom itertools import count\ng = stride_items(count(8), 4, 2)",
+        "expression": "(isgenerator(g), next(g), next(g), next(g))",
+        "expected": "(True, 10, 14, 18)",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "level": "matched",
+    "track": "decorator",
+    "name": "count_equal_to",
+    "title": "Count equal return values",
+    "focus": "Decorator factory · nonlocal",
+    "rules": [
+      "Return a decorator for non-recursive functions. After every call, print the cumulative number of return values equal to target, then return the original result.",
+      "Use ==, so target and results need not be hashable. Each decorated function has its own count, even when sharing one decorator factory result. Forward all arguments."
+    ],
+    "hint": "计数器应该在 decorate(f) 内、wrapper 外。",
+    "explanation": "工厂配置 target，一个 decorate(f) 对应一个新计数器。wrapper 用 nonlocal 更新次数。每次只调用一次 f，再用它的结果比较和返回。",
+    "solution": "def count_equal_to(target):\n    def decorate(f):\n        count = 0\n        def wrapper(*args, **kwargs):\n            nonlocal count\n            result = f(*args, **kwargs)\n            if result == target:\n                count += 1\n            print(count)\n            return result\n        return wrapper\n    return decorate\n",
+    "starter": "def count_equal_to(target):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Accumulate and return",
+        "setup": "f = count_equal_to(1)(lambda x: x)",
+        "expression": "(f(1), f(2), f(1))",
+        "expected": "(1, 2, 1)",
+        "stdout": "1\n1\n2\n"
+      },
+      {
+        "name": "Separate decorated functions",
+        "setup": "decorate = count_equal_to(5)\na = decorate(lambda x: x)\nb = decorate(lambda x: x)",
+        "expression": "(a(5), b(0), a(5), b(5))",
+        "expected": "(5, 0, 5, 5)",
+        "stdout": "1\n0\n2\n1\n"
+      },
+      {
+        "name": "Unhashable value and kwargs",
+        "setup": "f = count_equal_to([2])(lambda *, x: x)",
+        "expression": "f(x=[2])",
+        "expected": "[2]",
+        "stdout": "1\n"
+      },
+      {
+        "name": "Original print comes first",
+        "setup": "@count_equal_to(None)\ndef f():\n    print('inside')",
+        "expression": "f()",
+        "expected": "None",
+        "stdout": "inside\n1\n"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "level": "matched",
+    "track": "data",
+    "name": "subtree_sizes",
+    "title": "Count leaves in every branch",
+    "focus": "Postorder DFS · return values",
+    "rules": [
+      "Return a dictionary mapping the key path of every dictionary branch to the number of non-dictionary leaves below it.",
+      "Include the root as () and include empty branches with count zero. A non-dictionary value counts as one leaf regardless of its contents."
+    ],
+    "hint": "每次 DFS 返回当前分支的叶子数。等子分支都返回后再写入当前记录。",
+    "explanation": "目录本身不算叶子。递归函数返回整数给父节点，同时把当前路径和结果写进同一个字典。子目录返回 0 也要保留路径。",
+    "solution": "def subtree_sizes(tree):\n    sizes = {}\n    def dfs(branch, path):\n        total = 0\n        for key, value in branch.items():\n            if isinstance(value, dict):\n                total += dfs(value, path + (key,))\n            else:\n                total += 1\n        sizes[path] = total\n        return total\n    dfs(tree, ())\n    return sizes\n",
+    "starter": "def subtree_sizes(tree):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Mixed branches",
+        "setup": "",
+        "expression": "subtree_sizes({'a': {'x': 3, 'z': 4}, 'b': {}, 'c': 2})",
+        "expected": "{(): 3, ('a',): 2, ('b',): 0}",
+        "stdout": ""
+      },
+      {
+        "name": "Empty root",
+        "setup": "",
+        "expression": "subtree_sizes({})",
+        "expected": "{(): 0}",
+        "stdout": ""
+      },
+      {
+        "name": "List counts as one leaf",
+        "setup": "",
+        "expression": "subtree_sizes({9: {'b': [1, 2, 3]}})",
+        "expected": "{(): 1, (9,): 1}",
+        "stdout": ""
+      },
+      {
+        "name": "Nested empty branches",
+        "setup": "",
+        "expression": "subtree_sizes({'a': {'b': {'c': {}}}})",
+        "expected": "{(): 0, ('a',): 0, ('a', 'b'): 0, ('a', 'b', 'c'): 0}",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "level": "matched",
+    "track": "decorator",
+    "name": "repeat_call",
+    "title": "Repeat a function call",
+    "focus": "Deferred calls · result list",
+    "rules": [
+      "Return a decorator whose wrapper calls the original function exactly times times with the same arguments and returns the results in order.",
+      "Assume times >= 0. Apply no calls at decoration time. Each result must come from a separate invocation, even when the arguments repeat."
+    ],
+    "hint": "不要用 [f(...)] * times。先看这个表达式实际调用了 f 几次。",
+    "explanation": "列表推导式的表达式每轮求值一次，所以每次真正调用 f。times 为 0 时循环体不执行。保留 *args 和 **kwargs，避免限定可包装函数的签名。",
+    "solution": "def repeat_call(times):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            return [f(*args, **kwargs) for _ in range(times)]\n        return wrapper\n    return decorate\n",
+    "starter": "def repeat_call(times):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Each call runs",
+        "setup": "log = []\n@repeat_call(2)\ndef f():\n    log.append(len(log) + 1)\n    return log[-1]",
+        "expression": "(f(), f(), log)",
+        "expected": "([1, 2], [3, 4], [1, 2, 3, 4])",
+        "stdout": ""
+      },
+      {
+        "name": "Zero calls",
+        "setup": "",
+        "expression": "repeat_call(0)(lambda: 1 / 0)()",
+        "expected": "[]",
+        "stdout": ""
+      },
+      {
+        "name": "Mixed arguments",
+        "setup": "",
+        "expression": "repeat_call(3)(lambda x, *, y: x - y)(5, y=9)",
+        "expected": "[-4, -4, -4]",
+        "stdout": ""
+      },
+      {
+        "name": "Fresh results",
+        "setup": "out = repeat_call(2)(list)()",
+        "expression": "(len(out), out[0] is out[1])",
+        "expected": "(2, False)",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "level": "matched",
+    "track": "combined",
+    "name": "distinct_by",
+    "title": "First item for each key",
+    "focus": "Key function · lazy set membership",
+    "rules": [
+      "Return a decorator for functions producing iterables. The decorated function returns a generator that yields the first original item for each distinct key(item), in source order.",
+      "Keys are hashable. Items may be unhashable. Defer the source call until the first advance and stop pulling at each emitted item."
+    ],
+    "hint": "集合保存 key(item)，但 yield 的是原始 item。",
+    "explanation": "把 seen 放进 wrapper 为每次迭代独立创建。先计算一次标记，首次见到就记下并产出原对象。用两个同时创建的流可以检验集合是否错放到共享闭包里。",
+    "solution": "def distinct_by(key):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            seen = set()\n            for item in f(*args, **kwargs):\n                marker = key(item)\n                if marker not in seen:\n                    seen.add(marker)\n                    yield item\n        return wrapper\n    return decorate\n",
+    "starter": "def distinct_by(key):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Original values are emitted",
+        "setup": "",
+        "expression": "list(distinct_by(str.lower)(lambda: 'aABb')())",
+        "expected": "['a', 'B']",
+        "stdout": ""
+      },
+      {
+        "name": "Unhashable original items",
+        "setup": "",
+        "expression": "list(distinct_by(len)(lambda: [[5], [1], [], [2, 3]])())",
+        "expected": "[[5], [], [2, 3]]",
+        "stdout": ""
+      },
+      {
+        "name": "Independent streams and kwargs",
+        "setup": "f = distinct_by(str.lower)(lambda *, text: text)\na = f(text='xXy')\nb = f(text='XXY')",
+        "expression": "(next(a), list(b), list(a))",
+        "expected": "('x', ['X', 'Y'], ['y'])",
+        "stdout": ""
+      },
+      {
+        "name": "Infinite source",
+        "setup": "from inspect import isgenerator\nfrom itertools import count, islice\ng = distinct_by(lambda x: x % 3)(lambda: count())()",
+        "expression": "(isgenerator(g), list(islice(g, 3)))",
+        "expected": "(True, [0, 1, 2])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "level": "matched",
+    "track": "data",
+    "name": "best_slice",
+    "title": "Best bounded contiguous slice",
+    "focus": "Lists · indexing · tie-breaking",
+    "rules": [
+      "For a list of at most 150 integers, return (sum, start, stop) for the nonempty contiguous slice with greatest sum and a length between min_len and max_len inclusive.",
+      "Stop is exclusive. If max_len is None, use len(nums). Break ties by smaller start, then smaller stop. Return None when no valid slice exists. Assume min_len >= 1 and max_len is None or at least 1."
+    ],
+    "hint": "固定左端点，右端点每次向右扩一个。按题目的平局顺序遍历即可。",
+    "explanation": "用 running sum 避免每次重新对切片求和。按 start、stop 升序枚举，只在严格变好时更新，平局自然保留更早的候选。用 None 初始化才能处理全负数组。",
+    "solution": "def best_slice(nums, min_len=1, max_len=None):\n    limit = len(nums) if max_len is None else max_len\n    best = None\n    for start in range(len(nums)):\n        total = 0\n        for stop in range(start + 1, min(start + limit, len(nums)) + 1):\n            total += nums[stop - 1]\n            if stop - start >= min_len and (best is None or total > best[0]):\n                best = (total, start, stop)\n    return best\n",
+    "starter": "def best_slice(nums, min_len=1, max_len=None):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Bounded length",
+        "setup": "",
+        "expression": "best_slice([2, -1, 4, 3], 2, 2)",
+        "expected": "(7, 2, 4)",
+        "stdout": ""
+      },
+      {
+        "name": "All negative",
+        "setup": "",
+        "expression": "best_slice([-9, -3, -2])",
+        "expected": "(-2, 2, 3)",
+        "stdout": ""
+      },
+      {
+        "name": "Tie on both indices",
+        "setup": "",
+        "expression": "best_slice([0, 0, 0])",
+        "expected": "(0, 0, 1)",
+        "stdout": ""
+      },
+      {
+        "name": "Impossible",
+        "setup": "",
+        "expression": "(best_slice([]), best_slice([1, 2], 3), best_slice([1, 2], 2, 1))",
+        "expected": "(None, None, None)",
+        "stdout": ""
+      },
+      {
+        "name": "Longer segment wins",
+        "setup": "",
+        "expression": "best_slice([2, -1, 3], min_len=1)",
+        "expected": "(4, 0, 3)",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "level": "matched",
+    "track": "decorator",
+    "name": "report_depth",
+    "title": "Report peak recursive depth",
+    "focus": "Recursive wrapper · per-call reset",
+    "rules": [
+      "Decorate a function that may call itself through its decorated name. Preserve each original return value. After each outermost call finishes, print the largest depth reached during that call.",
+      "The outermost call has depth 1. Recursive calls must not print their own summary. Forward all arguments. Calls complete normally."
+    ],
+    "hint": "分别记录当前深度和本轮最大深度。回到深度 0 时打印并清理最大值。",
+    "explanation": "进入 wrapper 时先加深度，再更新最大值。原函数返回后减深度，只有最外层减完才变回 0。所有递归层仍返回原来的标量，使调用者能继续完成加法或乘法。",
+    "solution": "def report_depth(f):\n    depth = peak = 0\n    def wrapper(*args, **kwargs):\n        nonlocal depth, peak\n        depth += 1\n        peak = max(peak, depth)\n        result = f(*args, **kwargs)\n        depth -= 1\n        if depth == 0:\n            print(peak)\n            peak = 0\n        return result\n    return wrapper\n",
+    "starter": "def report_depth(f):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Depth resets across roots",
+        "setup": "@report_depth\ndef f(n):\n    return 0 if n == 0 else f(n - 1) + 1",
+        "expression": "(f(4), f(0), f(2))",
+        "expected": "(4, 0, 2)",
+        "stdout": "5\n1\n3\n"
+      },
+      {
+        "name": "Branching depth, not call count",
+        "setup": "@report_depth\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)",
+        "expression": "f(4)",
+        "expected": "3",
+        "stdout": "4\n"
+      },
+      {
+        "name": "Keyword recursion and print order",
+        "setup": "@report_depth\ndef f(*, n):\n    print(n)\n    return 10 if n == 0 else f(n=n - 1) + 1",
+        "expression": "f(n=1)",
+        "expected": "11",
+        "stdout": "1\n0\n2\n"
+      },
+      {
+        "name": "An ordinary function",
+        "setup": "",
+        "expression": "report_depth(lambda x: x)(None)",
+        "expected": "None",
+        "stdout": "1\n"
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "level": "matched",
+    "track": "data",
+    "name": "range_totals",
+    "title": "Answer half-open range sums",
+    "focus": "Prefix sums · slicing conventions",
+    "rules": [
+      "Return one sum per (left, right) query, in query order. A query covers indices left <= i < right.",
+      "Assume 0 <= left <= right <= len(nums). nums is a list of integers and queries may be any iterable. Use O(len(nums) + number of queries) time."
+    ],
+    "hint": "前缀列表先放一个 0。prefix[i] 表示前 i 项的和。",
+    "explanation": "用 prefix[right] - prefix[left] 抵消区间前面的项。Python 的半开切片 a[left:right] 正好和这个边界一致。空区间两端相同，直接得 0。",
+    "solution": "def range_totals(nums, queries):\n    prefix = [0]\n    for number in nums:\n        prefix.append(prefix[-1] + number)\n    return [prefix[right] - prefix[left] for left, right in queries]\n",
+    "starter": "def range_totals(nums, queries):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Mixed query lengths",
+        "setup": "",
+        "expression": "range_totals([3, -1, 4, 2], [(0, 4), (0, 0), (1, 3), (3, 4)])",
+        "expected": "[8, 0, 3, 2]",
+        "stdout": ""
+      },
+      {
+        "name": "One-shot queries",
+        "setup": "",
+        "expression": "range_totals([4, -9], iter([(1, 2), (0, 2)]))",
+        "expected": "[-9, -5]",
+        "stdout": ""
+      },
+      {
+        "name": "Empty lists",
+        "setup": "",
+        "expression": "(range_totals([], [(0, 0)]), range_totals([2], []))",
+        "expected": "([0], [])",
+        "stdout": ""
+      },
+      {
+        "name": "Many long queries",
+        "setup": "",
+        "expression": "set(range_totals([1] * 12000, [(0, 12000)] * 4000))",
+        "expected": "{12000}",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "level": "matched",
+    "track": "combined",
+    "name": "yield_at_depth",
+    "title": "Return values below a depth",
+    "focus": "Recursive values · eager collection",
+    "rules": [
+      "Return a decorator for a normally returning function that may recurse through its own decorated name. Its outer call must eagerly compute the entire call tree, then return a generator yielding the return values of calls at depth at least min_depth, in return order.",
+      "The outer call has depth 0. Inner recursive calls return their original values directly. A second outer call must work before the first generator is consumed. Assume min_depth >= 0, no mutual recursion, and that all calls finish normally."
+    ],
+    "hint": "wrapper 不能在函数体里直接写 yield。先收集，再把这一轮的列表交给另一段生成器代码。",
+    "explanation": "递归层得立刻拿到原值，说明 wrapper 本身必须是普通函数。记录进入时的深度，等 f 返回再 append，就得到后序。外层返回前清空闭包中的 active 引用，生成器拿着自己的列表，因此后续调用不会覆盖旧结果。",
+    "solution": "def yield_at_depth(min_depth):\n    def decorate(f):\n        active = None\n        depth = 0\n        def wrapper(*args, **kwargs):\n            nonlocal active, depth\n            root = active is None\n            if root:\n                active = []\n            current_depth = depth\n            depth += 1\n            result = f(*args, **kwargs)\n            depth -= 1\n            if current_depth >= min_depth:\n                active.append(result)\n            if root:\n                captured = active\n                active = None\n                return (value for value in captured)\n            return result\n        return wrapper\n    return decorate\n",
+    "starter": "def yield_at_depth(min_depth):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Return order and depth",
+        "setup": "@yield_at_depth(1)\ndef f(n):\n    return 1 if n == 1 else f(n - 1) + 1",
+        "expression": "list(f(4))",
+        "expected": "[1, 2, 3]",
+        "stdout": ""
+      },
+      {
+        "name": "Eager roots, independent generator values",
+        "setup": "from inspect import isgenerator\nlog = []\n@yield_at_depth(0)\ndef f(*, n):\n    log.append(n)\n    return 0 if n == 0 else f(n=n-1) + 1\na = f(n=2)\nb = f(n=0)",
+        "expression": "(isgenerator(a), log, list(b), list(a))",
+        "expected": "(True, [2, 1, 0, 0], [0], [0, 1, 2])",
+        "stdout": ""
+      },
+      {
+        "name": "No call reaches required depth",
+        "setup": "",
+        "expression": "list(yield_at_depth(3)(lambda: 42)())",
+        "expected": "[]",
+        "stdout": ""
+      },
+      {
+        "name": "Branching calls",
+        "setup": "@yield_at_depth(0)\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)",
+        "expression": "list(f(2))",
+        "expected": "[1, 0, 1]",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "level": "matched",
+    "track": "combined",
+    "name": "batch_yields",
+    "title": "Pack a stream into batches",
+    "focus": "Generator decorator · fresh lists",
+    "rules": [
+      "Return a decorator that turns each source iterable into a generator of fresh lists, each with size items except for a possible shorter final batch.",
+      "Assume size >= 1. A batch must be emitted as soon as it reaches size. Do not emit empty batches. Defer calling the original function until the first advance. Forward all arguments."
+    ],
+    "hint": "一批交出去后新建一个列表。不要把交出去的列表 clear 掉。",
+    "explanation": "装满后一边 yield，一边保留这个结果对象。恢复执行时把 batch 指向一个新列表，之前的批次不会被覆盖。循环结束后再判断有没有剩余。",
+    "solution": "def batch_yields(size):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            batch = []\n            for item in f(*args, **kwargs):\n                batch.append(item)\n                if len(batch) == size:\n                    yield batch\n                    batch = []\n            if batch:\n                yield batch\n        return wrapper\n    return decorate\n",
+    "starter": "def batch_yields(size):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Incomplete final batch",
+        "setup": "",
+        "expression": "list(batch_yields(2)(lambda: range(5))())",
+        "expected": "[[0, 1], [2, 3], [4]]",
+        "stdout": ""
+      },
+      {
+        "name": "Exact division and empty input",
+        "setup": "",
+        "expression": "(list(batch_yields(2)(lambda: 'ab')()), list(batch_yields(5)(lambda: [])()))",
+        "expected": "([['a', 'b']], [])",
+        "stdout": ""
+      },
+      {
+        "name": "Fresh batches and kwargs",
+        "setup": "from inspect import isgenerator\ng = batch_yields(1)(lambda *, x: iter(x))(x=[1, 2])\nfirst = next(g)\nsecond = next(g)",
+        "expression": "(first, second, first is second, isgenerator(g))",
+        "expected": "([1], [2], False, True)",
+        "stdout": ""
+      },
+      {
+        "name": "Only enough for one batch",
+        "setup": "seen = []\ndef source():\n    seen.append(0)\n    def rest():\n        for x in range(1, 9):\n            seen.append(x)\n            yield x\n    from itertools import chain\n    return chain([0], rest())\ng = batch_yields(2)(source)()",
+        "expression": "(seen[:], next(g), seen)",
+        "expected": "([], [0, 1], [0, 1])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "level": "matched",
+    "track": "data",
+    "name": "common_members",
+    "title": "Members shared by every group",
+    "focus": "Sets · intersection · iterables",
+    "rules": [
+      "Return a set of the hashable items that appear in every group. groups may be a one-shot iterable and each group may also be a one-shot iterable.",
+      "Return an empty set when there are no groups. Repeated items inside a group have no extra effect."
+    ],
+    "hint": "先用第一组建立候选集合，然后逐组做交集。空迭代器用 next 的默认值处理。",
+    "explanation": "把 groups 转成迭代器，再用 next(it, ()) 拿第一组。intersection_update 可以直接读下一组。集合消除了单组中的重复计数。",
+    "solution": "def common_members(groups):\n    groups = iter(groups)\n    common = set(next(groups, ()))\n    for group in groups:\n        common.intersection_update(group)\n    return common\n",
+    "starter": "def common_members(groups):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Repeated membership",
+        "setup": "",
+        "expression": "common_members([[1, 1, 2, 3], [2, 3, 4], [3, 2]])",
+        "expected": "{2, 3}",
+        "stdout": ""
+      },
+      {
+        "name": "Empty outer and inner",
+        "setup": "",
+        "expression": "(common_members([]), common_members([[1], [], [1]]))",
+        "expected": "(set(), set())",
+        "stdout": ""
+      },
+      {
+        "name": "One-shot iterators",
+        "setup": "",
+        "expression": "common_members(iter([iter('abc'), iter('bc'), iter('ab')]))",
+        "expected": "{'b'}",
+        "stdout": ""
+      },
+      {
+        "name": "Tuple items",
+        "setup": "",
+        "expression": "common_members([[(1, 2), (1, 2), (2, 1)]])",
+        "expected": "{(1, 2), (2, 1)}",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "level": "matched",
+    "track": "data",
+    "name": "mixed_leaf_paths",
+    "title": "Walk dictionaries and lists",
+    "focus": "Mixed containers · lazy DFS",
+    "rules": [
+      "Yield (path, value) for every leaf of root. A dict contributes its keys in insertion order, a list contributes its integer indices in ascending order, and both are branches. All other values, including a tuple, are leaves.",
+      "Use depth-first order. An empty container contributes no leaf, and a leaf at the root has path (). Return a generator."
+    ],
+    "hint": "字典用 .items()，列表用 enumerate()。递归路径统一用元组。",
+    "explanation": "先判断当前节点是哪种容器。把键和值转换成同一种二元组序列，再对每个子节点用 yield from。遇到叶子时产出一次，不再展开字符串或元组。",
+    "solution": "def mixed_leaf_paths(root):\n    def walk(node, path):\n        if isinstance(node, dict):\n            children = node.items()\n        elif isinstance(node, list):\n            children = enumerate(node)\n        else:\n            yield path, node\n            return\n        for key, child in children:\n            yield from walk(child, path + (key,))\n    yield from walk(root, ())\n",
+    "starter": "def mixed_leaf_paths(root):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Mixed nesting",
+        "setup": "",
+        "expression": "list(mixed_leaf_paths({'z': [5, {'x': 6}], 'a': [7]}))",
+        "expected": "[(('z', 0), 5), (('z', 1, 'x'), 6), (('a', 0), 7)]",
+        "stdout": ""
+      },
+      {
+        "name": "A tuple is one leaf",
+        "setup": "",
+        "expression": "list(mixed_leaf_paths((2, 4)))",
+        "expected": "[((), (2, 4))]",
+        "stdout": ""
+      },
+      {
+        "name": "Empty branches",
+        "setup": "",
+        "expression": "list(mixed_leaf_paths([{}, [], None]))",
+        "expected": "[((2,), None)]",
+        "stdout": ""
+      },
+      {
+        "name": "A real generator",
+        "setup": "from inspect import isgenerator\ng = mixed_leaf_paths([3, 4])",
+        "expression": "(isgenerator(g), next(g))",
+        "expected": "(True, ((0,), 3))",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "level": "matched",
+    "track": "combined",
+    "name": "expand_yields",
+    "title": "Expand each item lazily",
+    "focus": "Generator pipelines · yield from",
+    "rules": [
+      "Return a decorator. For each item from the original iterable, call expand(item), then yield all elements from that iterable before requesting the next original item.",
+      "The decorated result is a generator. Both sides can be single-use iterators and an expansion can be empty or infinite. Defer calling the original function until the first advance."
+    ],
+    "hint": "两层迭代中，内层没有结束时，外层不应继续推进。",
+    "explanation": "用 for 循环逐项访问输入，yield from expand(item) 逐项转发扩展结果。最外层 wrapper 带 yield from，所以调用时不会执行原函数。空扩展会自然跳过。",
+    "solution": "def expand_yields(expand):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            for item in f(*args, **kwargs):\n                yield from expand(item)\n        return wrapper\n    return decorate\n",
+    "starter": "def expand_yields(expand):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Empty expansions",
+        "setup": "",
+        "expression": "list(expand_yields(range)(lambda: [2, 0, 3])())",
+        "expected": "[0, 1, 0, 1, 2]",
+        "stdout": ""
+      },
+      {
+        "name": "A lazy, infinite expansion",
+        "setup": "from inspect import isgenerator\nfrom itertools import count, islice\ng = expand_yields(count)(lambda: [3, 10])()",
+        "expression": "(isgenerator(g), list(islice(g, 4)))",
+        "expected": "(True, [3, 4, 5, 6])",
+        "stdout": ""
+      },
+      {
+        "name": "Keyword forwarding",
+        "setup": "",
+        "expression": "list(expand_yields(iter)(lambda *, words: words)(words=['ab', '', 'c']))",
+        "expected": "['a', 'b', 'c']",
+        "stdout": ""
+      },
+      {
+        "name": "Source call and pull order",
+        "setup": "log = []\ndef source():\n    log.append('called')\n    def items():\n        for x in [1, 2]:\n            log.append(x)\n            yield x\n    return items()\ng = expand_yields(lambda x: [x, x])(source)()",
+        "expression": "(log[:], next(g), log)",
+        "expected": "([], 1, ['called', 1])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "level": "matched",
+    "track": "data",
+    "name": "reachable_in_order",
+    "title": "Visit a graph in breadth-first order",
+    "focus": "deque · visited set · adjacency list",
+    "rules": [
+      "Return a list of vertices reachable from start in breadth-first discovery order. Use each adjacency list's order and visit every vertex at most once.",
+      "graph maps hashable vertices to lists of neighbors. Missing keys have no outgoing edges. Include start even when it is absent from graph."
+    ],
+    "hint": "入队时就标记 seen。这样同一顶点被两条边指到时，只入队一次。",
+    "explanation": "队列 popleft 取最早发现的顶点。graph.get(vertex, []) 处理没有出边的顶点。C++ queue 的 front 后 pop 可以用 Python 的 popleft 一步完成。",
+    "solution": "from collections import deque\n\ndef reachable_in_order(graph, start):\n    queue = deque([start])\n    seen = {start}\n    order = []\n    while queue:\n        vertex = queue.popleft()\n        order.append(vertex)\n        for neighbor in graph.get(vertex, []):\n            if neighbor not in seen:\n                seen.add(neighbor)\n                queue.append(neighbor)\n    return order\n",
+    "starter": "def reachable_in_order(graph, start):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Order and cycle",
+        "setup": "",
+        "expression": "reachable_in_order({'s': ['b', 'a'], 'b': ['c'], 'a': ['d', 'c'], 'c': ['s']}, 's')",
+        "expected": "['s', 'b', 'a', 'c', 'd']",
+        "stdout": ""
+      },
+      {
+        "name": "Absent start",
+        "setup": "",
+        "expression": "reachable_in_order({'a': ['b']}, 'x')",
+        "expected": "['x']",
+        "stdout": ""
+      },
+      {
+        "name": "Repeated edges and self-loops",
+        "setup": "",
+        "expression": "reachable_in_order({0: [0, 1, 1, 2], 2: [0]}, 0)",
+        "expected": "[0, 1, 2]",
+        "stdout": ""
+      },
+      {
+        "name": "Directed edges",
+        "setup": "",
+        "expression": "reachable_in_order({0: [1], 2: [0]}, 1)",
+        "expected": "[1]",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "level": "matched",
+    "track": "combined",
+    "name": "group_runs_by",
+    "title": "Group consecutive items by key",
+    "focus": "One-item lookahead · tuple snapshots",
+    "rules": [
+      "Return a decorator. Its generator groups consecutive source items with equal computed keys and yields (group_key, tuple_of_original_items).",
+      "Compute the key once per input item. After finding the first item of the next run, emit the previous run immediately. An empty iterable yields nothing. Key values need not be hashable."
+    ],
+    "hint": "看到不同键时，当前这个元素是下一组的开头。用局部变量留住它。",
+    "explanation": "只有读到下一组首项或源耗尽时，才知道当前组结束。直接对键做相等比较，不用 set。用 tuple(group) 固定交出去的分组，避免后续 append 影响已产出的结果。",
+    "solution": "def group_runs_by(key):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            group = []\n            for item in f(*args, **kwargs):\n                marker = key(item)\n                if group and marker != group_key:\n                    yield group_key, tuple(group)\n                    group = []\n                if not group:\n                    group_key = marker\n                group.append(item)\n            if group:\n                yield group_key, tuple(group)\n        return wrapper\n    return decorate\n",
+    "starter": "def group_runs_by(key):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Separated runs with equal keys",
+        "setup": "",
+        "expression": "list(group_runs_by(str.lower)(lambda: 'AaBbA')())",
+        "expected": "[('a', ('A', 'a')), ('b', ('B', 'b')), ('a', ('A',))]",
+        "stdout": ""
+      },
+      {
+        "name": "Unhashable keys",
+        "setup": "",
+        "expression": "list(group_runs_by(lambda x: [x % 2])(lambda: [1, 3, 4])())",
+        "expected": "[([1], (1, 3)), ([0], (4,))]",
+        "stdout": ""
+      },
+      {
+        "name": "Empty source",
+        "setup": "",
+        "expression": "list(group_runs_by(str)(lambda: [])())",
+        "expected": "[]",
+        "stdout": ""
+      },
+      {
+        "name": "Exactly one lookahead and key call per item",
+        "setup": "from inspect import isgenerator\nseen = []\ndef key(x):\n    seen.append(x)\n    return x % 2\ng = group_runs_by(key)(lambda: [3, 5, 8, 10])()",
+        "expression": "(isgenerator(g), next(g), seen)",
+        "expected": "(True, (1, (3, 5)), [3, 5, 8])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "level": "stretch",
+    "track": "decorator",
+    "name": "keyword_defaults",
+    "title": "Add overrideable keyword defaults",
+    "focus": "kwargs unpacking · precedence · stacking",
+    "rules": [
+      "Return a decorator that supplies defaults for named keyword-only parameters of the original function. A caller's explicit keyword takes priority, including an explicit None.",
+      "Forward positional arguments and all other keywords unchanged. You may assume supplied default names are accepted as keywords and never conflict with positional arguments. Each invocation must leave defaults unchanged."
+    ],
+    "hint": "先构造新的字典。先放装饰器默认值，再放调用者的关键字。",
+    "explanation": "字典解包 {**defaults, **kwargs} 让后面的同名键覆盖前面。两个装饰器堆叠时，外层补出的参数是内层收到的 kwargs，所以外层默认值覆盖内层默认值。已有 None 也属于显式提供的值。",
+    "solution": "def keyword_defaults(**defaults):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            combined = {**defaults, **kwargs}\n            return f(*args, **combined)\n        return wrapper\n    return decorate\n",
+    "starter": "def keyword_defaults(**defaults):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Forward extra named arguments",
+        "setup": "@keyword_defaults(scale=3)\ndef f(x, *, scale, label='old'):\n    return x, scale, label",
+        "expression": "f(5, label='now')",
+        "expected": "(5, 3, 'now')",
+        "stdout": ""
+      },
+      {
+        "name": "Override and then fall back",
+        "setup": "f = keyword_defaults(v=9)(lambda *, v: v)",
+        "expression": "(f(v=None), f())",
+        "expected": "(None, 9)",
+        "stdout": ""
+      },
+      {
+        "name": "Stacked defaults",
+        "setup": "@keyword_defaults(x=2)\n@keyword_defaults(x=1, y=7)\ndef f(*, x, y):\n    return x, y",
+        "expression": "(f(), f(x=8))",
+        "expected": "((2, 7), (8, 7))",
+        "stdout": ""
+      },
+      {
+        "name": "Empty decorator configuration",
+        "setup": "",
+        "expression": "keyword_defaults()(lambda *args, **kw: (args, kw))(1, 2, a=3)",
+        "expected": "((1, 2), {'a': 3})",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "level": "stretch",
+    "track": "data",
+    "name": "bracket_error",
+    "title": "Locate the first bracket error",
+    "focus": "Stack · indices · sentinel",
+    "rules": [
+      "Ignore non-bracket characters. For each closing bracket from ()[]{}, it must match the most recent unmatched opening bracket.",
+      "Return the original string index of the first unexpected or mismatched closing bracket. If no closing bracket is wrong but openings remain, return the earliest unmatched opening index. Return None for balanced input."
+    ],
+    "hint": "栈里同时保存符号和原字符串下标。结尾没配完时，题目要的是栈底。",
+    "explanation": "遇到左括号入栈。右括号查映射再与栈顶核对。第一次失败立即返回，遍历结束时栈中按时间保存未配对左括号，stack[0] 是最早的。",
+    "solution": "def bracket_error(text):\n    starts = \"([{\"\n    matches = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    stack = []\n    for index, char in enumerate(text):\n        if char in starts:\n            stack.append((char, index))\n        elif char in matches:\n            if not stack or stack[-1][0] != matches[char]:\n                return index\n            stack.pop()\n    return stack[0][1] if stack else None\n",
+    "starter": "def bracket_error(text):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Nested and balanced",
+        "setup": "",
+        "expression": "bracket_error('f([x], {y})')",
+        "expected": "None",
+        "stdout": ""
+      },
+      {
+        "name": "Mismatched closing",
+        "setup": "",
+        "expression": "bracket_error('a([)]')",
+        "expected": "3",
+        "stdout": ""
+      },
+      {
+        "name": "Unexpected closing",
+        "setup": "",
+        "expression": "bracket_error('x}')",
+        "expected": "1",
+        "stdout": ""
+      },
+      {
+        "name": "Earliest unmatched opening",
+        "setup": "",
+        "expression": "bracket_error('a(x[{}(')",
+        "expected": "1",
+        "stdout": ""
+      },
+      {
+        "name": "Empty and plain text",
+        "setup": "",
+        "expression": "(bracket_error(''), bracket_error('abc'))",
+        "expected": "(None, None)",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "level": "stretch",
+    "track": "decorator",
+    "name": "once_per_key",
+    "title": "Cache return values by a supplied key",
+    "focus": "Caching · call arguments · metadata",
+    "rules": [
+      "Return a decorator. Compute key(*args, **kwargs) on every call. If this hashable key has been seen by that decorated function, return the exact previously stored object. Otherwise call the function and save the result.",
+      "Each function has its own cache, even if the same decorator instance is reused. Preserve __name__ and __doc__. Assume non-recursive calls."
+    ],
+    "hint": "即使结果是 None，也可能已经缓存。检查键是否在字典里。",
+    "explanation": "key 和 f 接收同一份参数。缓存放在 decorate(f) 内部。用 marker in cache 判断命中，且直接返回已存对象。functools.wraps 可以保留函数名和文档字符串。",
+    "solution": "from functools import wraps\n\ndef once_per_key(key):\n    def decorate(f):\n        cache = {}\n        @wraps(f)\n        def wrapper(*args, **kwargs):\n            marker = key(*args, **kwargs)\n            if marker not in cache:\n                cache[marker] = f(*args, **kwargs)\n            return cache[marker]\n        return wrapper\n    return decorate\n",
+    "starter": "def once_per_key(key):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Object identity and collisions",
+        "setup": "log = []\n@once_per_key(str.lower)\ndef f(x):\n    log.append(x)\n    return [x]",
+        "expression": "(f('HI') is f('hi'), f('hi'), log)",
+        "expected": "(True, ['HI'], ['HI'])",
+        "stdout": ""
+      },
+      {
+        "name": "Cache None and forward keywords",
+        "setup": "log = []\n@once_per_key(lambda *, x: x)\ndef f(*, x):\n    log.append(x)",
+        "expression": "(f(x=2), f(x=2), log)",
+        "expected": "(None, None, [2])",
+        "stdout": ""
+      },
+      {
+        "name": "Separate decorated functions",
+        "setup": "dec = once_per_key(lambda x: x)\none = dec(lambda x: 1)\ntwo = dec(lambda x: 2)",
+        "expression": "(one(3), two(3), one(3))",
+        "expected": "(1, 2, 1)",
+        "stdout": ""
+      },
+      {
+        "name": "Metadata",
+        "setup": "@once_per_key(lambda: 0)\ndef answer():\n    \"An answer.\"\n    return 1",
+        "expression": "(answer.__name__, answer.__doc__)",
+        "expected": "('answer', 'An answer.')",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 24,
+    "level": "stretch",
+    "track": "combined",
+    "name": "with_last_flag",
+    "title": "Label the last stream item",
+    "focus": "Iterator buffering · no extra pulls",
+    "rules": [
+      "Decorate an iterable-producing function. Return a generator yielding (item, is_last) for each source item, with True only for the last one.",
+      "Defer source creation until the first advance. Read at most one item ahead and support empty, single-item, and infinite iterables."
+    ],
+    "hint": "先缓存一项。若又读到一项，缓存值就一定不是最后一项。",
+    "explanation": "用 next(source, missing) 取第一项，并用独立哨兵区分空源。随后每次拿到新的 item，就把旧的 pending 以 False 产出。源结束后把 pending 以 True 产出。",
+    "solution": "def with_last_flag(f):\n    def wrapper(*args, **kwargs):\n        source = iter(f(*args, **kwargs))\n        missing = object()\n        pending = next(source, missing)\n        if pending is missing:\n            return\n        for item in source:\n            yield pending, False\n            pending = item\n        yield pending, True\n    return wrapper\n",
+    "starter": "def with_last_flag(f):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Last flag",
+        "setup": "",
+        "expression": "list(with_last_flag(lambda: 'abc')())",
+        "expected": "[('a', False), ('b', False), ('c', True)]",
+        "stdout": ""
+      },
+      {
+        "name": "Empty and singleton None",
+        "setup": "",
+        "expression": "(list(with_last_flag(lambda: [])()), list(with_last_flag(lambda: [None])()))",
+        "expected": "([], [(None, True)])",
+        "stdout": ""
+      },
+      {
+        "name": "Lookahead boundary",
+        "setup": "from inspect import isgenerator\nlog = []\ndef f(*, amount):\n    log.append('call')\n    def stream():\n        for i in range(amount):\n            log.append(i)\n            yield i\n    return stream()\ng = with_last_flag(f)(amount=5)",
+        "expression": "(isgenerator(g), log[:], next(g), log[:], next(g), log)",
+        "expected": "(True, [], (0, False), ['call', 0, 1], (1, False), ['call', 0, 1, 2])",
+        "stdout": ""
+      },
+      {
+        "name": "Infinite stream prefix",
+        "setup": "from itertools import count, islice",
+        "expression": "list(islice(with_last_flag(count)(), 2))",
+        "expected": "[(0, False), (1, False)]",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 25,
+    "level": "stretch",
+    "track": "data",
+    "name": "merge_tree",
+    "title": "Merge two nested dictionaries",
+    "focus": "Recursive merge · structural independence",
+    "rules": [
+      "Return a new dictionary formed by overlaying updates on base. If a key has dictionary values in both inputs, recursively merge them. Otherwise, an update replaces the base value. Missing keys retain their value.",
+      "Create fresh dictionaries for every branch in the result, even if a branch appears in only one input. Do not mutate either input. Non-dictionary leaves are immutable."
+    ],
+    "hint": "把“复制一个字典分支”看作“用空字典去合并这个分支”。",
+    "explanation": "先遍历 base 保留原分支，然后遍历 updates。两个值都是字典时合并，只有一侧是字典时用空字典模拟深拷贝。只需要复制字典节点，因为题目保证叶子不可变。",
+    "solution": "def merge_tree(base, updates):\n    merged = {}\n    for key, value in base.items():\n        if key not in updates:\n            merged[key] = merge_tree(value, {}) if isinstance(value, dict) else value\n    for key, value in updates.items():\n        prior = base.get(key)\n        if isinstance(value, dict):\n            merged[key] = merge_tree(prior if isinstance(prior, dict) else {}, value)\n        else:\n            merged[key] = value\n    return merged\n",
+    "starter": "def merge_tree(base, updates):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Recursive overlay",
+        "setup": "",
+        "expression": "merge_tree({'a': {'x': 1, 'y': 4}, 'b': 3}, {'a': {'x': 8, 'z': 9}})",
+        "expected": "{'a': {'x': 8, 'y': 4, 'z': 9}, 'b': 3}",
+        "stdout": ""
+      },
+      {
+        "name": "Replacing branch and leaf",
+        "setup": "",
+        "expression": "merge_tree({'x': {'a': 1}, 'y': 3}, {'x': 2, 'y': {'b': 4}})",
+        "expected": "{'x': 2, 'y': {'b': 4}}",
+        "stdout": ""
+      },
+      {
+        "name": "Neither input is aliased",
+        "setup": "a = {'left': {'v': 1}}\nb = {'right': {'deep': {'v': 2}}}\nout = merge_tree(a, b)\nout['left']['v'] = 8\nout['right']['deep']['v'] = 9",
+        "expression": "(a, b)",
+        "expected": "({'left': {'v': 1}}, {'right': {'deep': {'v': 2}}})",
+        "stdout": ""
+      },
+      {
+        "name": "Empty branch retained",
+        "setup": "",
+        "expression": "merge_tree({'x': {}}, {'y': {}})",
+        "expected": "{'x': {}, 'y': {}}",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 26,
+    "level": "stretch",
+    "track": "decorator",
+    "name": "return_histogram",
+    "title": "Summarize recursive return values",
+    "focus": "Recursion scope · histogram · dual return types",
+    "rules": [
+      "Return a decorator for a function that may call itself through its decorated name. For each outer call, return (original_result, histogram). The histogram counts key(value) for the return value of every call in that tree, including the outer call.",
+      "Nested calls return only the original value. Compute one key per return, in return order. Each outer call has its own dictionary. Keys are hashable and calls finish normally."
+    ],
+    "hint": "用 None 表示当前没有在运行的顶层调用。字典为空只能说明还没收集到结果。",
+    "explanation": "树中的第一个调用负责创建计数字典，后续递归共享它。每层在 f 返回时统计一次。最外层将字典交给用户前把闭包槽位恢复为 None，旧结果不会再被下一轮改写。",
+    "solution": "def return_histogram(key):\n    def decorate(f):\n        counts = None\n        def wrapper(*args, **kwargs):\n            nonlocal counts\n            root = counts is None\n            if root:\n                counts = {}\n            result = f(*args, **kwargs)\n            marker = key(result)\n            counts[marker] = counts.get(marker, 0) + 1\n            if root:\n                histogram = counts\n                counts = None\n                return result, histogram\n            return result\n        return wrapper\n    return decorate\n",
+    "starter": "def return_histogram(key):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Branching call tree",
+        "setup": "@return_histogram(lambda x: x % 2)\ndef f(*, n):\n    return n if n < 2 else f(n=n-1) + f(n=n-2)",
+        "expression": "f(n=3)",
+        "expected": "(2, {1: 3, 0: 2})",
+        "stdout": ""
+      },
+      {
+        "name": "Old data survives the next call",
+        "setup": "@return_histogram(lambda x: 1)\ndef f(n):\n    return 1 if n == 0 else f(n-1) + 1\nold = f(2)",
+        "expression": "(old, f(0), old)",
+        "expected": "((3, {1: 3}), (1, {1: 1}), (3, {1: 3}))",
+        "stdout": ""
+      },
+      {
+        "name": "Unhashable raw results",
+        "setup": "",
+        "expression": "return_histogram(len)(lambda: [1, 2])()",
+        "expected": "([1, 2], {2: 1})",
+        "stdout": ""
+      },
+      {
+        "name": "Key called in return order",
+        "setup": "seen = []\ndef key(x):\n    seen.append(x)\n    return x\n@return_histogram(key)\ndef f(n):\n    return 0 if not n else f(n-1) + 1",
+        "expression": "(f(2), seen)",
+        "expected": "((2, {0: 1, 1: 1, 2: 1}), [0, 1, 2])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 27,
+    "level": "stretch",
+    "track": "combined",
+    "name": "alternate_with",
+    "title": "Alternate two generator sources",
+    "focus": "Two iterators · uneven exhaustion",
+    "rules": [
+      "Return a decorator that calls f and other with the same arguments and alternates between their iterable results, beginning with f. When one is exhausted, yield the remainder of the other.",
+      "Create each source only on its first turn. Pull only the next item you need to yield, except that discovering exhaustion may require a failed pull. Return a generator."
+    ],
+    "hint": "用 next(iterator, sentinel) 区分耗尽和普通值。第一项只需要调用 f。",
+    "explanation": "创建左迭代器后先尝试它。第一次需要右边时才创建右迭代器。两边都在时交替，发现一边耗尽就用 yield from 清空另一边。若 f 起初为空，还没有创建右边，可以直接委托。",
+    "solution": "def alternate_with(other):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            left = iter(f(*args, **kwargs))\n            missing = object()\n            first = next(left, missing)\n            if first is missing:\n                yield from other(*args, **kwargs)\n                return\n            yield first\n            right = iter(other(*args, **kwargs))\n            while True:\n                item = next(right, missing)\n                if item is missing:\n                    yield from left\n                    return\n                yield item\n                item = next(left, missing)\n                if item is missing:\n                    yield from right\n                    return\n                yield item\n        return wrapper\n    return decorate\n",
+    "starter": "def alternate_with(other):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Uneven lengths",
+        "setup": "",
+        "expression": "list(alternate_with(lambda: [10, 20, 30])(lambda: [1, 2])())",
+        "expected": "[1, 10, 2, 20, 30]",
+        "stdout": ""
+      },
+      {
+        "name": "Either side empty",
+        "setup": "",
+        "expression": "(list(alternate_with(lambda: [1])(lambda: [])()), list(alternate_with(lambda: [])(lambda: [2, None, 3])()))",
+        "expected": "([1], [2, None, 3])",
+        "stdout": ""
+      },
+      {
+        "name": "Sources created on their own turns",
+        "setup": "from inspect import isgenerator\nlog = []\ndef right(*, x):\n    log.append('right')\n    return [-x]\n@alternate_with(right)\ndef left(*, x):\n    log.append('left')\n    return [x, x+1]\ng = left(x=4)",
+        "expression": "(isgenerator(g), log[:], next(g), log[:], next(g), log)",
+        "expected": "(True, [], 4, ['left'], -4, ['left', 'right'])",
+        "stdout": ""
+      },
+      {
+        "name": "Infinite right",
+        "setup": "from itertools import count, islice",
+        "expression": "list(islice(alternate_with(count)(lambda: [100])(), 4))",
+        "expected": "[100, 0, 1, 2]",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 28,
+    "level": "stretch",
+    "track": "data",
+    "name": "count_islands",
+    "title": "Count four-connected islands",
+    "focus": "Grid traversal · seen coordinates",
+    "rules": [
+      "Return the number of islands in a rectangular list of lists containing 0 and 1. Land cells are connected only vertically or horizontally. The grid may have zero rows or zero columns.",
+      "Do not mutate grid. Use O(rows * columns) time for a nonempty grid. An iterative traversal is suitable for long islands."
+    ],
+    "hint": "每次碰到没见过的陆地就加一，然后用栈把整块陆地标记完。",
+    "explanation": "把坐标写成 (row, col) 存到 set。发现新坐标时先标记再入栈，防止重复。外层每个格子扫描一次，内层对土地只扩展四个方向。",
+    "solution": "def count_islands(grid):\n    height = len(grid)\n    width = len(grid[0]) if grid else 0\n    seen = set()\n    islands = 0\n    for row in range(height):\n        for col in range(width):\n            if not grid[row][col] or (row, col) in seen:\n                continue\n            islands += 1\n            pending = [(row, col)]\n            seen.add((row, col))\n            while pending:\n                y, x = pending.pop()\n                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                    ny, nx = y + dy, x + dx\n                    point = (ny, nx)\n                    if 0 <= ny < height and 0 <= nx < width and grid[ny][nx] and point not in seen:\n                        seen.add(point)\n                        pending.append(point)\n    return islands\n",
+    "starter": "def count_islands(grid):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Diagonals are separate",
+        "setup": "",
+        "expression": "count_islands([[1, 0], [0, 1]])",
+        "expected": "2",
+        "stdout": ""
+      },
+      {
+        "name": "Multiple shapes and unchanged input",
+        "setup": "grid = [[1, 0, 0], [1, 1, 0], [0, 0, 1]]",
+        "expression": "(count_islands(grid), grid)",
+        "expected": "(2, [[1, 0, 0], [1, 1, 0], [0, 0, 1]])",
+        "stdout": ""
+      },
+      {
+        "name": "Empty shapes",
+        "setup": "",
+        "expression": "(count_islands([]), count_islands([[], []]), count_islands([[0]]))",
+        "expected": "(0, 0, 0)",
+        "stdout": ""
+      },
+      {
+        "name": "Large connected island",
+        "setup": "",
+        "expression": "count_islands([[1] * 2500])",
+        "expected": "1",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 29,
+    "level": "stretch",
+    "track": "combined",
+    "name": "count_consumed",
+    "title": "Count values delivered across generators",
+    "focus": "Function attributes · shared closure",
+    "rules": [
+      "Decorate an iterable-producing function so that it returns a generator forwarding all source values lazily. Attach a zero-argument method-like function consumed to the wrapper, as in decorated.consumed().",
+      "Its result is the total number of values emitted across all generators made by that decorated function. Increment immediately before each yield. Creating, exhausting, or abandoning a generator does not itself increment the count."
+    ],
+    "hint": "计数要跨生成器共享，迭代器却不能共享。把 count 放进外层闭包。",
+    "explanation": "在包装层里用 nonlocal 把计数加一，然后立刻 yield。把读取函数赋给 wrapper.consumed。这个属性只是函数对象上的普通属性，不需要定义 class。",
+    "solution": "def count_consumed(f):\n    count = 0\n    def consumed():\n        return count\n    def wrapper(*args, **kwargs):\n        nonlocal count\n        for item in f(*args, **kwargs):\n            count += 1\n            yield item\n    wrapper.consumed = consumed\n    return wrapper\n",
+    "starter": "def count_consumed(f):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Interleaved consumption",
+        "setup": "f = count_consumed(lambda *, nums: nums)\na = f(nums=[2, 3])\nb = f(nums=[9, 8, 7])",
+        "expression": "(f.consumed(), next(a), f.consumed(), next(b), list(a), f.consumed())",
+        "expected": "(0, 2, 1, 9, [3], 3)",
+        "stdout": ""
+      },
+      {
+        "name": "Empty and abandoned generators",
+        "setup": "from inspect import isgenerator\nf = count_consumed(lambda items: items)\na = f([1, 2, 3])",
+        "expression": "(isgenerator(a), list(f([])), f.consumed())",
+        "expected": "(True, [], 0)",
+        "stdout": ""
+      },
+      {
+        "name": "Independent wrapped functions",
+        "setup": "a = count_consumed(lambda: [1, 2])\nb = count_consumed(lambda: [3])",
+        "expression": "(list(a()), a.consumed(), b.consumed(), list(b()), b.consumed())",
+        "expected": "([1, 2], 2, 0, [3], 1)",
+        "stdout": ""
+      },
+      {
+        "name": "Original function remains lazy",
+        "setup": "log = []\n@count_consumed\ndef f():\n    log.append('called')\n    return range(3)\ng = f()",
+        "expression": "(log[:], next(g), log, f.consumed())",
+        "expected": "([], 0, ['called'], 1)",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 30,
+    "level": "stretch",
+    "track": "data",
+    "name": "top_words",
+    "title": "Rank words by frequency",
+    "focus": "Counting · tuple sort key",
+    "rules": [
+      "Return up to k (word, frequency) tuples from an iterable of lowercase ASCII words. Sort by descending frequency, breaking ties by ascending lexicographic word order.",
+      "If k is zero or negative, return an empty list. The input may be a one-shot iterator."
+    ],
+    "hint": "排序 key 用二元组，第一项取负，第二项用单词本身。",
+    "explanation": "累计字典后用 sorted(counts.items(), key=...)。Python 按元组顺序比较，-frequency 把最大频率排到前面。直接 reverse=True 会把字典序也反过来。",
+    "solution": "def top_words(words, k):\n    if k <= 0:\n        return []\n    counts = {}\n    for word in words:\n        counts[word] = counts.get(word, 0) + 1\n    return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:k]\n",
+    "starter": "def top_words(words, k):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Tie broken alphabetically",
+        "setup": "",
+        "expression": "top_words(['z', 'a', 'b', 'z', 'b'], 2)",
+        "expected": "[('b', 2), ('z', 2)]",
+        "stdout": ""
+      },
+      {
+        "name": "Count outranks lexical order",
+        "setup": "",
+        "expression": "top_words(iter(['z', 'a', 'z']), 7)",
+        "expected": "[('z', 2), ('a', 1)]",
+        "stdout": ""
+      },
+      {
+        "name": "Nonpositive k",
+        "setup": "",
+        "expression": "(top_words(['a'], 0), top_words(['a'], -1))",
+        "expected": "([], [])",
+        "stdout": ""
+      },
+      {
+        "name": "No words",
+        "setup": "",
+        "expression": "top_words([], 2)",
+        "expected": "[]",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 31,
+    "level": "stretch",
+    "track": "data",
+    "name": "rebuild_tree",
+    "title": "Rebuild a dictionary from tuple paths",
+    "focus": "Incremental tree construction · shared prefixes",
+    "rules": [
+      "Each entry is (path, value), where path is a nonempty tuple of hashable keys. Return a nested dictionary whose leaves are the given values. The paths are distinct and no leaf path is a prefix of another.",
+      "Entries can arrive in any order and be a one-shot iterable. Preserve each leaf value as given. A value is never a dictionary."
+    ],
+    "hint": "每次从根重新出发。沿路径建到倒数第二层，最后一个键直接存值。",
+    "explanation": "path[:-1] 是要经过的目录，path[-1] 是最终的叶子键。用 setdefault 在共享前缀处接着写旧分支。元组键是完整的单个键，直接使用它。",
+    "solution": "def rebuild_tree(entries):\n    tree = {}\n    for path, value in entries:\n        branch = tree\n        for key in path[:-1]:\n            branch = branch.setdefault(key, {})\n        branch[path[-1]] = value\n    return tree\n",
+    "starter": "def rebuild_tree(entries):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Shared and unrelated prefixes",
+        "setup": "",
+        "expression": "rebuild_tree([( ('a','x'), 1), (('z',), 4), (('a','y'), 9)])",
+        "expected": "{'a': {'x': 1, 'y': 9}, 'z': 4}",
+        "stdout": ""
+      },
+      {
+        "name": "Empty entries",
+        "setup": "",
+        "expression": "rebuild_tree(iter([]))",
+        "expected": "{}",
+        "stdout": ""
+      },
+      {
+        "name": "Integer and tuple keys",
+        "setup": "",
+        "expression": "rebuild_tree(iter([((3, ('x','y')), [1]), ((3, 5), None)]))",
+        "expected": "{3: {('x', 'y'): [1], 5: None}}",
+        "stdout": ""
+      },
+      {
+        "name": "Preserve leaf identity",
+        "setup": "value = [1]",
+        "expression": "rebuild_tree([( ('a','b'), value)])['a']['b'] is value",
+        "expected": "True",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 32,
+    "level": "stretch",
+    "track": "combined",
+    "name": "append_return",
+    "title": "Append a generator's final return value",
+    "focus": "yield from · generator return value",
+    "rules": [
+      "Decorate a generator function. Forward each original yielded value unchanged and then emit one final pair ('return', value), where value is the value of the original generator's return statement. An implicit return gives None.",
+      "Return a generator, start it lazily, and forward all arguments. If the consumer stops before source exhaustion, the final pair has not yet been emitted."
+    ],
+    "hint": "yield from 可以写在赋值语句的右边。转发完以后，它的值是什么？",
+    "explanation": "yield from f(...) 会把原生成器产出的值逐项交出去。原生成器 return 时，yield from 表达式的结果就是那个返回值。普通 for 循环会丢掉这个信息。",
+    "solution": "def append_return(f):\n    def wrapper(*args, **kwargs):\n        result = yield from f(*args, **kwargs)\n        yield \"return\", result\n    return wrapper\n",
+    "starter": "def append_return(f):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Explicit return",
+        "setup": "@append_return\ndef f(*, n):\n    yield from range(n)\n    return n",
+        "expression": "list(f(n=3))",
+        "expected": "[0, 1, 2, ('return', 3)]",
+        "stdout": ""
+      },
+      {
+        "name": "Implicit return",
+        "setup": "",
+        "expression": "list(append_return(lambda: (x for x in [5]))())",
+        "expected": "[5, ('return', None)]",
+        "stdout": ""
+      },
+      {
+        "name": "No original items",
+        "setup": "@append_return\ndef f():\n    yield from ()\n    return 9",
+        "expression": "list(f())",
+        "expected": "[('return', 9)]",
+        "stdout": ""
+      },
+      {
+        "name": "Lazy execution",
+        "setup": "from inspect import isgenerator\nseen = []\n@append_return\ndef f():\n    seen.append('start')\n    yield 5\n    seen.append('finish')\n    return 6\ng = f()",
+        "expression": "(isgenerator(g), seen[:], next(g), seen[:], next(g), seen)",
+        "expected": "(True, [], 5, ['start'], ('return', 6), ['start', 'finish'])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 33,
+    "level": "advanced",
+    "track": "decorator",
+    "name": "memoize_recursive",
+    "title": "Measure recursive memoization",
+    "focus": "Recursive cache · hit/miss counts",
+    "rules": [
+      "Return a decorator for normally returning functions that may recurse through their decorated name. Memoize results using key(*args, **kwargs). Every call, including a recursive call, is a hit if its key is already cached and a miss otherwise.",
+      "Save a result after the original call completes. Attach wrapper.stats(), a zero-argument callable returning (hits, misses). Each decorated function has its own cache and counters. No call recursively requests a key still being computed."
+    ],
+    "hint": "计数点放在调用原函数之前，缓存写入放在返回之后。",
+    "explanation": "命中时直接从字典返回，递归调用这时不会再展开。未命中先加 misses，再计算并写入缓存。测试里 f(5) 展开到 f(0) 后，右侧重复子问题会命中，所以能通过 stats 检查递归是否真的经过装饰器。",
+    "solution": "def memoize_recursive(key):\n    def decorate(f):\n        cache = {}\n        hits = misses = 0\n        def stats():\n            return hits, misses\n        def wrapper(*args, **kwargs):\n            nonlocal hits, misses\n            marker = key(*args, **kwargs)\n            if marker in cache:\n                hits += 1\n                return cache[marker]\n            misses += 1\n            result = f(*args, **kwargs)\n            cache[marker] = result\n            return result\n        wrapper.stats = stats\n        return wrapper\n    return decorate\n",
+    "starter": "def memoize_recursive(key):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Recursive hits",
+        "setup": "@memoize_recursive(lambda n: n)\ndef f(n):\n    return n if n < 2 else f(n-1) + f(n-2)",
+        "expression": "(f(5), f.stats(), f(5), f.stats())",
+        "expected": "(5, (3, 6), 5, (4, 6))",
+        "stdout": ""
+      },
+      {
+        "name": "Keywords and None",
+        "setup": "f = memoize_recursive(lambda *, x: x)(lambda *, x: None)",
+        "expression": "(f(x=0), f(x=0), f.stats())",
+        "expected": "(None, None, (1, 1))",
+        "stdout": ""
+      },
+      {
+        "name": "Independent counters",
+        "setup": "dec = memoize_recursive(lambda x: x)\na = dec(lambda x: 1)\nb = dec(lambda x: 2)",
+        "expression": "(a(1), a(1), b(1), a.stats(), b.stats())",
+        "expected": "(1, 1, 2, (1, 1), (0, 1))",
+        "stdout": ""
+      },
+      {
+        "name": "Cached identity",
+        "setup": "f = memoize_recursive(lambda x: x)(lambda x: [x])",
+        "expression": "(f.stats(), f(2) is f(2), f.stats())",
+        "expected": "((0, 0), True, (1, 1))",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 34,
+    "level": "advanced",
+    "track": "data",
+    "name": "shortest_route",
+    "title": "Reconstruct a shortest route",
+    "focus": "BFS · parent dictionary",
+    "rules": [
+      "Return one shortest path as a list from start to end in an unweighted directed graph. If several shortest paths exist, return the one found first by breadth-first search visiting neighbors in the given list order.",
+      "Return None if end is unreachable. Missing dictionary entries have no outgoing edges. If start == end, return [start]. Vertices are hashable and may include None."
+    ],
+    "hint": "父节点字典可以顺便当 seen。恢复路径时沿父节点走到 start，再把列表倒过来。",
+    "explanation": "第一次把某点加入队列时，保存它从哪来到。BFS 保证这条边属于最短路。恢复时检查是否已经走到 start，因为 None 也可以是合法顶点。",
+    "solution": "from collections import deque\n\ndef shortest_route(graph, start, end):\n    previous = {start: None}\n    pending = deque([start])\n    while pending and end not in previous:\n        node = pending.popleft()\n        for neighbor in graph.get(node, []):\n            if neighbor not in previous:\n                previous[neighbor] = node\n                pending.append(neighbor)\n    if end not in previous:\n        return None\n    path = [end]\n    while path[-1] != start:\n        path.append(previous[path[-1]])\n    path.reverse()\n    return path\n",
+    "starter": "def shortest_route(graph, start, end):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Tie follows neighbor order",
+        "setup": "",
+        "expression": "shortest_route({'s': ['b','a'], 'b': ['t'], 'a': ['t']}, 's', 't')",
+        "expected": "['s', 'b', 't']",
+        "stdout": ""
+      },
+      {
+        "name": "Shorter path wins",
+        "setup": "",
+        "expression": "shortest_route({0: [1,2], 1: [3], 3: [5], 2: [5]}, 0, 5)",
+        "expected": "[0, 2, 5]",
+        "stdout": ""
+      },
+      {
+        "name": "None is a vertex",
+        "setup": "",
+        "expression": "shortest_route({'s': [None], None: ['t']}, 's', 't')",
+        "expected": "['s', None, 't']",
+        "stdout": ""
+      },
+      {
+        "name": "Cycles and absent vertices",
+        "setup": "",
+        "expression": "(shortest_route({1: [2], 2: [1]}, 1, 3), shortest_route({}, 5, 5))",
+        "expected": "(None, [5])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 35,
+    "level": "advanced",
+    "track": "combined",
+    "name": "keyed_totals",
+    "title": "Maintain separate running totals",
+    "focus": "Scoped dictionaries · generator composition",
+    "rules": [
+      "Return a decorator for functions producing iterables of (item, amount) pairs, where amount is an integer. Yield (item, total) for each pair, where total is the sum of amounts seen so far in this generator for key(item).",
+      "Keys are hashable. Totals start at zero per generator. Call key once per item and never prefetch an input pair. A returned generator can be passed directly to another decorator-produced generator."
+    ],
+    "hint": "字典放进 wrapper，键只用于找累计值。输出仍然保留原来的 item。",
+    "explanation": "每条流内部负责读一项、算一个键、更新一个桶，然后产出原 item 和新总量。两个这样的装饰器堆叠时，外层拿到的是内层当前的累计值，因此累加的是内层实际产出的 amount。",
+    "solution": "def keyed_totals(key):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            totals = {}\n            for item, amount in f(*args, **kwargs):\n                marker = key(item)\n                totals[marker] = totals.get(marker, 0) + amount\n                yield item, totals[marker]\n        return wrapper\n    return decorate\n",
+    "starter": "def keyed_totals(key):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Independent totals and negative values",
+        "setup": "",
+        "expression": "list(keyed_totals(str.lower)(lambda: [('A', 3), ('b', 1), ('a', -5)])())",
+        "expected": "[('A', 3), ('b', 1), ('a', -2)]",
+        "stdout": ""
+      },
+      {
+        "name": "Two interleaved streams",
+        "setup": "f = keyed_totals(str)(lambda *, amounts: (('x', n) for n in amounts))\na = f(amounts=[1, 2])\nb = f(amounts=[10, 4])",
+        "expression": "(next(a), next(b), next(a), next(b))",
+        "expected": "(('x', 1), ('x', 10), ('x', 3), ('x', 14))",
+        "stdout": ""
+      },
+      {
+        "name": "Stacked decorators",
+        "setup": "@keyed_totals(lambda item: 0)\n@keyed_totals(str)\ndef f():\n    yield from [('a', 2), ('b', 3), ('a', 4)]",
+        "expression": "list(f())",
+        "expected": "[('a', 2), ('b', 5), ('a', 11)]",
+        "stdout": ""
+      },
+      {
+        "name": "One key evaluation per emitted pair",
+        "setup": "from inspect import isgenerator\nseen = []\ndef key(item):\n    seen.append(item)\n    return len(item)\ng = keyed_totals(key)(lambda: [('a', 1), ('b', 2)])()",
+        "expression": "(isgenerator(g), seen[:], next(g), seen)",
+        "expected": "(True, [], ('a', 1), ['a'])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 36,
+    "level": "advanced",
+    "track": "combined",
+    "name": "windowed",
+    "title": "Emit overlapping or spaced windows",
+    "focus": "Lazy windows · exact consumption",
+    "rules": [
+      "Return a decorator whose generator yields complete windows as tuples at starts 0, step, 2 * step, and so on. Each window has size consecutive items.",
+      "Assume size and step are positive. Skip incomplete final windows. Do not read beyond the end of a window before emitting it, including for single-use or infinite inputs."
+    ],
+    "hint": "下一次窗口可能复用一部分数据，也可能要先跳过几项。分别算保留长度和跳过长度。",
+    "explanation": "用 islice 先取第一窗。发生重叠时保留 window[step:]，再补到 size。间隔大于窗口长度时，从同一个迭代器先跳过 gap，再读下一窗。每次只读到窗口右边界。",
+    "solution": "from itertools import islice\n\ndef windowed(size, step=1):\n    def decorate(f):\n        def wrapper(*args, **kwargs):\n            source = iter(f(*args, **kwargs))\n            window = tuple(islice(source, size))\n            while len(window) == size:\n                yield window\n                if step > size:\n                    for _ in islice(source, step - size):\n                        pass\n                tail = window[step:]\n                window = tail + tuple(islice(source, size - len(tail)))\n        return wrapper\n    return decorate\n",
+    "starter": "def windowed(size, step=1):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Overlapping windows",
+        "setup": "",
+        "expression": "list(windowed(3)(lambda: iter('abcd'))())",
+        "expected": "[('a', 'b', 'c'), ('b', 'c', 'd')]",
+        "stdout": ""
+      },
+      {
+        "name": "Gaps and incomplete tail",
+        "setup": "",
+        "expression": "list(windowed(2, 3)(lambda *, n: range(n))(n=7))",
+        "expected": "[(0, 1), (3, 4)]",
+        "stdout": ""
+      },
+      {
+        "name": "Short or empty source",
+        "setup": "",
+        "expression": "(list(windowed(3)(lambda: [1, 2])()), list(windowed(1)(lambda: [])()))",
+        "expected": "([], [])",
+        "stdout": ""
+      },
+      {
+        "name": "Pull only through each window boundary",
+        "setup": "from inspect import isgenerator\nfrom itertools import count\nseen = []\ndef source():\n    for i in count():\n        seen.append(i)\n        yield i\ng = windowed(2, 3)(source)()",
+        "expression": "(isgenerator(g), seen[:], next(g), seen[:], next(g), seen)",
+        "expected": "(True, [], (0, 1), [0, 1], (3, 4), [0, 1, 2, 3, 4])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 37,
+    "level": "advanced",
+    "track": "data",
+    "name": "prune_tree",
+    "title": "Prune a dictionary tree from the leaves",
+    "focus": "Bottom-up DFS · fresh branches",
+    "rules": [
+      "Return a new nested dictionary. Keep a non-dictionary leaf value only if keep(path, value) is true, where path is the tuple of keys from the root.",
+      "Remove branches that end up empty. The root is always a dictionary, possibly empty. Call keep once per leaf in depth-first insertion order. Do not change any original dictionary."
+    ],
+    "hint": "先得到子分支清理后的结果。子分支里还有内容时才放进新字典。",
+    "explanation": "路径在下降时加键，保留决定在返回时完成。目录和叶子有不同判断：目录看新字典是否为空，叶子只看 keep 的结果。值为 0 或 None 也能留下。",
+    "solution": "def prune_tree(tree, keep):\n    def prune(branch, path):\n        result = {}\n        for key, value in branch.items():\n            child_path = path + (key,)\n            if isinstance(value, dict):\n                child = prune(value, child_path)\n                if child:\n                    result[key] = child\n            elif keep(child_path, value):\n                result[key] = value\n        return result\n    return prune(tree, ())\n",
+    "starter": "def prune_tree(tree, keep):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Remove empty ancestors",
+        "setup": "",
+        "expression": "prune_tree({'a': {'b': {'v': 1}}, 'x': {'v': 2}, 'empty': {}}, lambda p,v: v % 2 == 0)",
+        "expected": "{'x': {'v': 2}}",
+        "stdout": ""
+      },
+      {
+        "name": "Test the full path",
+        "setup": "",
+        "expression": "prune_tree({'a': {'x': 0, 'y': None}, 'x': 3}, lambda p,v: p == ('a','x'))",
+        "expected": "{'a': {'x': 0}}",
+        "stdout": ""
+      },
+      {
+        "name": "Predicate call order",
+        "setup": "calls = []\ndef keep(path, value):\n    calls.append(path)\n    return True\nout = prune_tree({'z': {'q': 1}, 'a': 2}, keep)",
+        "expression": "(out, calls)",
+        "expected": "({'z': {'q': 1}, 'a': 2}, [('z', 'q'), ('a',)])",
+        "stdout": ""
+      },
+      {
+        "name": "Branches are independent",
+        "setup": "tree = {'a': {'v': 2}, 'b': 3}\nout = prune_tree(tree, lambda path, value: value < 3)\nout['a']['v'] = 9",
+        "expression": "(out, tree)",
+        "expected": "({'a': {'v': 9}}, {'a': {'v': 2}, 'b': 3})",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 38,
+    "level": "advanced",
+    "track": "combined",
+    "name": "limit_total",
+    "title": "Share a yield budget across calls",
+    "focus": "Global budget · interleaved streams",
+    "rules": [
+      "Return a decorator. Each decorated function can emit at most limit values in total across all of its generators, in the order the consumer requests them. Each generator reads from its own source; the budget belongs to the decorated function.",
+      "Assume limit >= 0. With no budget left, end without calling the original function or reading another source item. Exhaustion or abandonment does not consume unused budget. Reusing the decorator for another function gives a separate budget."
+    ],
+    "hint": "读源之前先检查预算。每次恢复生成器时，其他生成器可能已经用完额度。",
+    "explanation": "把 remaining 放在 decorate(f) 内。wrapper 先检查是否值得创建源，每轮再在 next(source) 前判断额度。只在实际拿到值时扣减。用 for 直接循环源，恢复后会先拿下一项，容易多读。",
+    "solution": "def limit_total(limit):\n    def decorate(f):\n        remaining = limit\n        def wrapper(*args, **kwargs):\n            nonlocal remaining\n            if not remaining:\n                return\n            source = iter(f(*args, **kwargs))\n            missing = object()\n            while remaining:\n                value = next(source, missing)\n                if value is missing:\n                    return\n                remaining -= 1\n                yield value\n        return wrapper\n    return decorate\n",
+    "starter": "def limit_total(limit):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Budget follows advance order",
+        "setup": "f = limit_total(3)(iter)\na = f(range(4))\nb = f(range(8, 12))",
+        "expression": "(next(b), next(a), list(b), list(a), list(f(range(9))))",
+        "expected": "(8, 0, [9], [], [])",
+        "stdout": ""
+      },
+      {
+        "name": "No call or pull after budget",
+        "setup": "seen = []\ndef src():\n    seen.append('call')\n    def values():\n        for item in range(3, 10):\n            seen.append(item)\n            yield item\n    return values()\nf = limit_total(2)(src)\na = f()\nb = f()",
+        "expression": "(seen[:], list(a), list(b), seen)",
+        "expected": "([], [3, 4], [], ['call', 3, 4])",
+        "stdout": ""
+      },
+      {
+        "name": "Shared factory, different budgets",
+        "setup": "dec = limit_total(1)\na = dec(lambda: [1, 2])\nb = dec(lambda: [2, 3])",
+        "expression": "(list(a()), list(b()), list(a()))",
+        "expected": "([1], [2], [])",
+        "stdout": ""
+      },
+      {
+        "name": "Zero budget and empty input",
+        "setup": "f = limit_total(1)(iter)",
+        "expression": "(list(limit_total(0)(lambda: 1/0)()), list(f([])), list(f([None, 2])))",
+        "expected": "([], [], [None])",
+        "stdout": ""
+      }
+    ]
+  },
+  {
+    "id": 39,
+    "level": "final",
+    "track": "combined",
+    "name": "call_timeline",
+    "title": "Turn a recursive call into an event stream",
+    "focus": "Lazy top-level call · immediate nested returns",
+    "rules": [
+      "Decorate a normally returning function that may call itself through its decorated name. An outer call returns a generator without executing the original function. At the first advance, run the whole recursive computation and capture two events per call.",
+      "On entering a call, record ('enter', depth). After the original call returns, record ('leave', depth, return_value). Depth starts at 0. Emit events in chronological order. Nested calls must return their original values immediately, so they can be used in expressions.",
+      "Forward all arguments. Two generators from the same decorated function may be advanced in any order and their events must remain independent. Assume no mutual recursion and no exceptions from the original function."
+    ],
+    "hint": "同一个 wrapper 需要根据上下文返回两种东西。想想在哪个函数里放 yield，才不会改变递归层的返回类型。",
+    "explanation": "wrapper 保持普通函数。外层调用返回 deferred()，第一次 next 才在闭包里放入一份 events。递归进入时由 run() 负责记 enter、调用 f、记 leave。计算结束立刻释放 active，再产出事件，所以另一个生成器能在第一个读到一半时独立启动。",
+    "solution": "def call_timeline(f):\n    active = None\n    depth = 0\n\n    def run(args, kwargs):\n        nonlocal depth\n        current = depth\n        active.append((\"enter\", current))\n        depth += 1\n        result = f(*args, **kwargs)\n        depth -= 1\n        active.append((\"leave\", current, result))\n        return result\n\n    def wrapper(*args, **kwargs):\n        if active is not None:\n            return run(args, kwargs)\n\n        def deferred():\n            nonlocal active\n            events = []\n            active = events\n            run(args, kwargs)\n            active = None\n            yield from events\n\n        return deferred()\n    return wrapper\n",
+    "starter": "def call_timeline(f):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Entry and exit through two branches",
+        "setup": "@call_timeline\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)",
+        "expression": "list(f(2))",
+        "expected": "[('enter', 0), ('enter', 1), ('leave', 1, 1), ('enter', 1), ('leave', 1, 0), ('leave', 0, 1)]",
+        "stdout": ""
+      },
+      {
+        "name": "Eager computation on first advance, with no early call",
+        "setup": "from inspect import isgenerator\nlog = []\n@call_timeline\ndef f(*, n):\n    log.append(n)\n    return 1 if n == 0 else f(n=n - 1) * 2\ng = f(n=2)",
+        "expression": "(isgenerator(g), log[:], next(g), log[:], list(g))",
+        "expected": "(True, [], ('enter', 0), [2, 1, 0], [('enter', 1), ('enter', 2), ('leave', 2, 1), ('leave', 1, 2), ('leave', 0, 4)])",
+        "stdout": ""
+      },
+      {
+        "name": "Overlapping generators",
+        "setup": "@call_timeline\ndef f(n):\n    return n if not n else f(n-1)+1\na, b = f(1), f(0)",
+        "expression": "(next(a), list(b), list(a))",
+        "expected": "(('enter', 0), [('enter', 0), ('leave', 0, 0)], [('enter', 1), ('leave', 1, 0), ('leave', 0, 1)])",
+        "stdout": ""
+      },
+      {
+        "name": "Multiple calls and original output",
+        "setup": "@call_timeline\ndef f(x):\n    print(x)\na, b = f('a'), f('b')",
+        "expression": "(list(b), list(a))",
+        "expected": "([('enter', 0), ('leave', 0, None)], [('enter', 0), ('leave', 0, None)])",
+        "stdout": "b\na\n"
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "level": "final",
+    "track": "combined",
+    "name": "replay_stream",
+    "title": "Replay a single live stream to many consumers",
+    "focus": "Shared cache · independent cursors · argument keys",
+    "rules": [
+      "Return a decorator for functions producing iterables. Each call returns a generator starting at position zero. Generators whose arguments produce the same hashable key share exactly one source and its cache, but keep independent read positions.",
+      "Compute the key on the decorated call. Start the original source only when a generator for that key is first advanced, using that generator's original arguments. Replay cached values to slower readers and later calls. Pull at most one new value when a reader reaches the end of the cache. Remember exhaustion and never restart the source, even if it is empty.",
+      "Different keys and different decorated functions are independent. Assume sources complete normally, with no re-entrant calls."
+    ],
+    "hint": "分清两份状态。每个键共用源和缓存，每个返回的生成器有自己的 index。",
+    "explanation": "普通 wrapper 在调用时计算键，内层 reader 等到第一次 next 才创建该键的条目。读过的位置从缓存拿，只有站在缓存尾部的读者才推进共享源。用一个明确的耗尽标记保存结束状态，空流也会保留条目。谁先 next 谁决定实际使用哪份参数。",
+    "solution": "def replay_stream(key):\n    def decorate(f):\n        streams = {}\n        missing = object()\n\n        def wrapper(*args, **kwargs):\n            marker = key(*args, **kwargs)\n\n            def reader():\n                if marker not in streams:\n                    streams[marker] = {\"source\": iter(f(*args, **kwargs)), \"cache\": []}\n                stream = streams[marker]\n                cache = stream[\"cache\"]\n                index = 0\n                while True:\n                    if index == len(cache):\n                        if stream[\"source\"] is None:\n                            return\n                        item = next(stream[\"source\"], missing)\n                        if item is missing:\n                            stream[\"source\"] = None\n                            return\n                        cache.append(item)\n                    yield cache[index]\n                    index += 1\n            return reader()\n        return wrapper\n    return decorate\n",
+    "starter": "def replay_stream(key):\n    # Write your code here.\n    pass\n",
+    "tests": [
+      {
+        "name": "Reader that advances first chooses arguments",
+        "setup": "from inspect import isgenerator\nlog = []\n@replay_stream(lambda *, x: x % 2)\ndef f(*, x):\n    log.append(x)\n    return iter([x, x+1])\na = f(x=1)\nb = f(x=9)",
+        "expression": "(isgenerator(a), log[:], next(b), next(a), list(b), list(a), list(f(x=1)), log)",
+        "expected": "(True, [], 9, 9, [10], [10], [9, 10], [9])",
+        "stdout": ""
+      },
+      {
+        "name": "Interleaved readers pull each item once",
+        "setup": "pulls = []\n@replay_stream(lambda: ())\ndef f():\n    for x in range(4):\n        pulls.append(x)\n        yield x\na, b = f(), f()",
+        "expression": "(next(a), next(a), next(b), next(a), list(b), pulls)",
+        "expected": "(0, 1, 0, 2, [1, 2, 3], [0, 1, 2, 3])",
+        "stdout": ""
+      },
+      {
+        "name": "Empty sources are remembered across later calls",
+        "setup": "log = []\n@replay_stream(lambda x: x)\ndef f(x):\n    log.append(x)\n    return []\na, b = f(5), f(5)",
+        "expression": "(list(a), list(b), list(f(5)), list(f(6)), log)",
+        "expected": "([], [], [], [], [5, 6])",
+        "stdout": ""
+      },
+      {
+        "name": "Key evaluated now and caches stay independent",
+        "setup": "events = []\ndef key(x):\n    events.append(x)\n    return 0\ndec = replay_stream(key)\na = dec(lambda x: [None])\nb = dec(lambda x: [x])\ng, h = a(1), b(2)",
+        "expression": "(events[:], next(g), next(h), events)",
+        "expected": "([1, 2], None, 2, [1, 2])",
+        "stdout": ""
+      },
+      {
+        "name": "Infinite streams stay lazy",
+        "setup": "from itertools import count\nreads = []\n@replay_stream(lambda: 0)\ndef f():\n    for item in count():\n        reads.append(item)\n        yield item\na, b = f(), f()",
+        "expression": "(next(a), next(a), next(b), reads)",
+        "expected": "(0, 1, 0, [0, 1])",
+        "stdout": ""
+      }
+    ]
+  }
+]

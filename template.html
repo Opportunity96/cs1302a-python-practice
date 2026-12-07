@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CS1302A Python 原创练习、中文数据结构教程与浏览器在线评测">
+  <title>CS1302A Python 刷题室</title>
+  <style>/* EMBED_STYLE */</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="#tutorial"><span class="brand-mark" aria-hidden="true">&gt;_</span><span>CS1302A <strong>Python 刷题室</strong></span></a>
+      <nav class="top-links" aria-label="页面">
+        <a id="tutorial-link" href="#tutorial">数据结构教程</a>
+        <a id="practice-link" href="#q1">开始刷题</a>
+        <a id="guide-link" href="#guide">使用说明</a>
+      </nav>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" aria-label="题库">
+      <div class="side-title">
+        <h2>题库</h2>
+        <span id="progress-label">0 / 40 已通过</span>
+      </div>
+      <progress id="progress" max="40" value="0" aria-label="题库通过进度"></progress>
+      <div id="level-filters" class="levels" aria-label="按难度筛选"></div>
+      <div class="filter-row">
+        <label for="track">题型</label>
+        <select id="track">
+          <option value="all">全部</option>
+          <option value="combined">装饰器 × 生成器</option>
+          <option value="decorator">装饰器</option>
+          <option value="generator">生成器</option>
+          <option value="data">数据结构与算法</option>
+        </select>
+        <label class="check"><input id="star-filter" type="checkbox"> 收藏</label>
+      </div>
+      <nav id="questions" class="questions" aria-label="题目"></nav>
+    </aside>
+
+    <main id="main">
+      <article id="tutorial" class="page" aria-labelledby="tutorial-title">
+        <header class="page-heading">
+          <h1 id="tutorial-title">用 Python 写数据结构</h1>
+          <p>你已经会用 C++ 解题。这里用几个小例子，把选容器、写循环和走递归的代码换成 Python。</p>
+          <div class="jump-links">
+            <a href="#q2">开始基础题</a><a href="#level-stretch">选提高题</a><a href="#level-advanced">选进阶题</a><a href="#level-final">选压轴题</a>
+          </div>
+        </header>
+        <section class="lesson">
+          <h2>先选容器，再写循环</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th>你要做什么</th><th>C++ 常见写法</th><th>Python 常见写法</th></tr></thead>
+            <tbody>
+              <tr><td>存一串值，按下标取</td><td><code>vector</code></td><td><code>list</code>，用 <code>append(x)</code> 加到尾部</td></tr>
+              <tr><td>最后放进来的先拿</td><td><code>stack</code></td><td><code>list</code>，用 <code>append(x)</code> 和 <code>pop()</code></td></tr>
+              <tr><td>最早排队的先出去</td><td><code>queue</code></td><td><code>collections.deque</code>，用 <code>append(x)</code> 和 <code>popleft()</code></td></tr>
+              <tr><td>按键找值、计数或分组</td><td><code>unordered_map</code></td><td><code>dict</code>，用 <code>d.get(key, 0)</code> 给缺失的计数加默认值</td></tr>
+              <tr><td>判断某个值见过没有</td><td><code>unordered_set</code></td><td><code>set</code>，用 <code>x in seen</code> 和 <code>seen.add(x)</code></td></tr>
+              <tr><td>把坐标或路径放进集合</td><td><code>pair</code> 或自定义键</td><td><code>tuple</code>，例如 <code>(row, col)</code>、<code>(key,)</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>同时要下标和值时，用 <code>for i, value in enumerate(items)</code>。同时要字典的键和值时，用 <code>for key, value in table.items()</code>。字典按键的加入顺序遍历，题面要求排序时再用 <code>sorted()</code>。</p>
+        </section>
+        <section class="lesson">
+          <h2>字典分组：看到一个值就记一次</h2>
+          <p>把 <code>['amy', 'bo', 'amy']</code> 变成每个人出现的位置。第一遍看见 <code>amy</code> 时给她建一个空列表，第二次看见就接着往同一个列表加。</p>
+          <pre><code>positions = {}
+for i, name in enumerate(['amy', 'bo', 'amy']):
+    if name not in positions:
+        positions[name] = []
+    positions[name].append(i)
+
+# {'amy': [0, 2], 'bo': [1]}</code></pre>
+          <p>二维列表也要给每一行新建一个列表。写 <code>[[0] * cols for _ in range(rows)]</code>，这样改第一行的一个格子时，其他行仍是原值。</p>
+          <a data-problem="group_positions">练习：记录每个值的下标</a>
+        </section>
+        <section class="lesson">
+          <h2>字典树：每走一步，就在路径后加一个键</h2>
+          <p>这棵树的 <code>lab</code> 下面有两个房间，根下面另外还有 <code>hall</code>。递归函数需要拿到眼前的节点和已经走过的路径。遇到字典就继续往下，遇到叶子就记下来。</p>
+          <pre><code>tree = {'lab': {'north': 3, 'south': 3}, 'hall': 3}
+
+def list_paths(tree):
+    results = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            for key, child in node.items():
+                walk(child, path + (key,))
+        else:
+            results.append((path, node))
+
+    walk(tree, ())
+    return results
+
+# [(('lab', 'north'), 3), (('lab', 'south'), 3), (('hall',), 3)]</code></pre>
+          <ol>
+            <li>从 <code>()</code> 出发，先走到 <code>('lab',)</code>，再走到 <code>('lab', 'north')</code>。</li>
+            <li><code>north</code> 处理完，回到 <code>lab</code> 的循环，再走 <code>south</code>。两个分支都从 <code>('lab',)</code> 接上各自的键。</li>
+            <li><code>lab</code> 走完才回根节点接着走 <code>hall</code>。把最终的 <code>return results</code> 留在整次遍历结束后。</li>
+          </ol>
+          <p><code>(key,)</code> 会把整个键作为一步，即使键是 <code>'north'</code> 或整数。要符合路径题的要求，先用这种写法跑一遍，再决定结果要放进列表还是集合。</p>
+          <a data-problem="leaf_paths">练习：找齐所有匹配路径</a>
+        </section>
+        <section class="lesson">
+          <h2>图和网格：发现一个点时就标记</h2>
+          <p>字典的每个键表示一个点，值里面列它能走到的邻居。用队列可以让先发现的点先处理。遇到新点时，先记入 <code>seen</code>，再排队。同一个点被两个邻居指到时，后发现它的那条边就会跳过。</p>
+          <pre><code>from collections import deque
+
+graph = {'s': ['b', 'a'], 'b': ['t'], 'a': ['t']}
+queue = deque(['s'])
+seen = {'s'}
+order = []
+
+while queue:
+    node = queue.popleft()
+    order.append(node)
+    for neighbor in graph.get(node, []):
+        if neighbor not in seen:
+            seen.add(neighbor)
+            queue.append(neighbor)
+
+# ['s', 'b', 'a', 't']</code></pre>
+          <p>网格里的点可以用 <code>(行, 列)</code> 表示。展开四个邻居时先判断坐标是否越界，再读取格子。如果只需要找出连在一起的一块，换成列表做栈也可以。</p>
+          <a data-problem="reachable_in_order">练习：按层访问图</a>
+          <a data-problem="count_islands">练习：数网格里有几块陆地</a>
+        </section>
+        <section class="lesson">
+          <h2>区间求和：右端点用 Python 的切片习惯</h2>
+          <p><code>a[left:right]</code> 包含 <code>left</code>，到 <code>right</code> 前停。先存好每个位置前面的和，两个前缀相减就得到区间和。</p>
+          <pre><code>numbers = [3, -1, 4, 2]
+prefix = [0]
+for value in numbers:
+    prefix.append(prefix[-1] + value)
+
+left, right = 1, 3
+total = prefix[right] - prefix[left]  # -1 + 4 == 3</code></pre>
+          <a data-problem="range_totals">练习：回答多次区间求和</a>
+        </section>
+      </article>
+
+      <article id="guide" class="page" hidden>
+        <header class="page-heading"><h1>怎么使用题库</h1></header>
+        <section class="lesson">
+          <ol>
+            <li>从左侧点难度，再点任意题目。每档都可以直接进去。勾选「收藏」可以筛出加星的题。</li>
+            <li>读英文题面，在 Answer 区实现给出的函数。样例代码由评测执行，编辑器里写你自己的实现即可。</li>
+            <li>点「跑样例」先看一条测试，点「评测全部」检查整道题。评测表会对照返回值、打印内容和报错。</li>
+            <li>卡住时可以先开提示，再看中文讲解和代码。「全部测试数据」里可以查看每个测试的具体输入。</li>
+          </ol>
+          <p>浏览器会保存草稿、星标和通过记录。HTML 内置 Python，可以断网评测。第一次点击评测时会启动 Python，同一个页面会复用这个环境。单个测试超过 7 秒会自动停止，递归太深时会显示报错位置。</p>
+          <p>想用命令行时，用源码包里的 <code>python judge.py list</code> 找题号，用 <code>python judge.py test 1 answer.py</code> 运行对应题目的本地测试。</p>
+          <details>
+            <summary>Python 运行环境与许可证</summary>
+            <p><a href="https://github.com/pyodide/pyodide/tree/0.27.7">Pyodide 0.27.7 源码</a>及其内置的 <a href="https://github.com/python/cpython/tree/v3.12.7">CPython 3.12.7 源码</a>。</p>
+            <pre>/* EMBED_LICENSES */</pre>
+          </details>
+        </section>
+      </article>
+
+      <article id="exercise" class="page" hidden>
+        <header class="page-heading exercise-heading">
+          <div><div id="crumb" class="crumb"></div><h1 id="question-title" lang="en"></h1><code id="signature"></code></div>
+          <button id="star" class="secondary star" type="button" aria-pressed="false" aria-label="收藏本题">☆</button>
+        </header>
+        <div class="question-layout">
+          <aside class="exam-status" aria-label="做题记录">
+            <strong id="question-number" lang="en"></strong>
+            <span id="solved-status"></span>
+            <span id="attempts"></span>
+            <span id="focus"></span>
+          </aside>
+          <div class="question-main">
+            <section class="paper" aria-label="题面与作答">
+              <div id="prompt" lang="en"></div>
+              <h2 lang="en">Example</h2>
+              <div class="table-scroll" lang="en">
+                <table class="example"><thead><tr><th>Test</th><th>Expected</th></tr></thead>
+                  <tbody><tr><td><pre id="example-test"></pre></td><td><pre id="example-result"></pre></td></tr></tbody>
+                </table>
+              </div>
+              <div class="answer-heading">
+                <label for="editor" lang="en">Answer</label><span>Python 3</span>
+                <button id="reset" class="secondary" type="button">重置代码</button>
+              </div>
+              <div class="editor">
+                <pre id="line-numbers" aria-hidden="true"></pre>
+                <pre id="editor-highlight" aria-hidden="true"></pre>
+                <textarea id="editor" aria-label="Answer Python code" aria-describedby="editor-help" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off"></textarea>
+              </div>
+              <span id="editor-help" class="editor-help">Enter 自动缩进 · Tab 插入 4 个空格 · Backspace 在行首退一级 · Esc 后按 Tab 离开编辑器</span>
+              <div class="actions">
+                <button id="run-all" class="primary" type="button">评测全部</button>
+                <button id="run-sample" class="secondary" type="button">跑样例</button>
+                <button id="stop" class="secondary" type="button" hidden>停止</button>
+                <span id="runtime">内置 Python 3 · 可离线评测</span>
+              </div>
+            </section>
+            <section id="results" class="results" aria-labelledby="result-heading" hidden>
+              <h2 id="result-heading" role="status"></h2>
+              <div id="result-table" class="table-scroll"></div>
+            </section>
+            <section class="explanations" aria-label="提示、讲解和测试">
+              <details><summary>提示</summary><p id="hint"></p></details>
+              <details><summary>中文讲解与参考解</summary><p id="explanation"></p><pre><code id="solution"></code></pre></details>
+              <details><summary id="tests-label">全部测试数据</summary><div id="tests"></div></details>
+            </section>
+            <nav class="problem-navigation" aria-label="相邻题目"><a id="previous"></a><a id="next"></a></nav>
+          </div>
+        </div>
+      </article>
+    </main>
+  </div>
+  <noscript><p>请启用 JavaScript 来使用题库和浏览器评测。</p></noscript>
+  <script id="bank" type="application/json">/* EMBED_BANK */</script>
+  <script id="runner" type="text/plain">/* EMBED_RUNNER */</script>
+  <script id="runtime-assets" type="application/json">/* EMBED_RUNTIME */</script>
+  <script>/* EMBED_APP */</script>
+</body>
+</html>
