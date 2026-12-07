@@ -1,10 +1,14 @@
 # CS1302A Python 刷题室
 
+**[在线刷题 · 直接进入第 1 题](https://opportunity96.github.io/cs1302a-python-practice/#q1)** · [Python 数据结构教程](https://opportunity96.github.io/cs1302a-python-practice/#tutorial)
+
+打开网页即可写代码和运行评测。
+
 这是一套原创模拟练习。首页是给有 C++ 基础的同学看的中文 Python 数据结构教程。题面用英文，提示、讲解和参考解可按需要展开。
 
-## 打开就做
+## 使用方法
 
-1. 双击 `index.html`，用 Chrome 或 Edge 打开。也可以直接双击单文件版 `CS1302A-Practice.html`。
+1. 打开上方的在线刷题链接。想离线使用时，下载仓库根目录的 `index.html`，用 Chrome 或 Edge 打开。
 2. 在左侧选难度，再点任意题目。也可以只看「装饰器 × 生成器」或数据结构与算法题。
 3. 在 **Answer** 中完成函数，点「跑样例」或「评测全部」。测试代码由页面运行，编辑器只需要放你的解法。
 4. 对照 **Expected / Got** 和错误行。卡住时，展开提示、中文讲解或完整测试。
@@ -34,7 +38,9 @@ python judge.py verify
 
 `answer.py` 是你自己保存的解答，`verify` 用于核对全部参考解。测试在本机运行，请只运行自己信任的 Python 文件。
 
-## 上传到自己的 GitHub Pages
+## 在自己的账号下发布副本（可选）
+
+这部分供想在自己的 GitHub 账号下托管独立副本的人使用。
 
 1. 在 GitHub 新建一个仓库，例如 `cs1302a-python-practice`。
 2. 把解压出的文件放在新仓库的根目录，让 `index.html` 与 `README.md` 并排。
